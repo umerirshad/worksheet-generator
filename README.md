@@ -4,7 +4,15 @@ Production-grade WordPress plugin planning project for extensible educational wo
 
 ## Status
 
-**Phase 0 — Requirements analysis, technical architecture, and documentation.** No plugin implementation exists and no feature is currently working. The local handover is intentionally excluded from Git; when present, read `CODEX_HANDOVER.md` from the working directory.
+**Phase 1 — WordPress plugin foundation.** Implementation and developer-reported runtime regression testing are complete and approved for commit on `feature/plugin-foundation`. The commit remains pending. Generator algorithms, forms, PDF export, REST endpoints, themes, and admin settings are not implemented. The local handover is intentionally excluded from Git; when present, read `CODEX_HANDOVER.md` from the working directory.
+
+## Implemented foundation
+
+- Plugin bootstrap with compatibility checks, lifecycle hooks, and lightweight `WorksheetGenerator\` autoloading.
+- Registry placeholders for `word-scramble` and `word-search`.
+- `[worksheet_generator type="word-scramble"]` and `[worksheet_generator type="word-search"]` placeholder output.
+- Centralized default-public `view_generator` policy with unknown actions/generators denied.
+- Scoped, conditionally enqueued placeholder stylesheet.
 
 ## Planned initial release
 
@@ -40,7 +48,7 @@ The proposed design has a thin WordPress integration layer around a registry of 
 
 ## Future setup
 
-After explicit approval, implementation begins with Phase 1. The first setup decision must record supported WordPress/PHP versions, test environment, PDF prototype constraints, and dependency licensing. Do not install dependencies or activate a plugin from this Phase 0 repository.
+Phase 1 implementation and runtime testing are complete according to developer-reported evidence. The next project operation is independent Git review and an explicitly authorized commit; do not begin Phase 2. No dependencies have been installed and no automatic activation was performed.
 
 ## Fresh-clone recovery
 

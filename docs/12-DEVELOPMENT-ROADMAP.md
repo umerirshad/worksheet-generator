@@ -5,7 +5,7 @@ Effort is indicative developer time for a small team, excluding client review, d
 | Phase | Objective / dependencies | Deliverable and completion gate | Estimate |
 |---|---|---|---|
 | 0 | Planning; current | Approved docs, decisions, traceability; no code | 2–4 days |
-| 1 | Plugin foundation and authorization policy; minimum Phase 0 approvals | Bootstrap, namespaces, hooks, shortcode shell, i18n, conditional asset seam, activation checks, action-based default public policy, endpoint policy seam, static/unit tests | 4–7 days |
+| 1 | Plugin foundation and authorization policy; minimum Phase 0 approvals | **Completed and developer-approved for commit:** bootstrap, namespaces, hooks, shortcode shell, i18n, conditional asset seam, activation checks, action-based default public policy, endpoint policy seam, static/unit tests, and final manual runtime regression | 4–7 days |
 | 2 | PDF rendering feasibility prototype; Phase 1 | Layout fixtures, candidate comparison, license/memory/security report, go/no-go renderer recommendation | 3–6 days |
 | 3 | Shared generator components; Phase 1 and 2 findings | Registry, normalized input/result models, shared validation, layout contracts, stale-state handling, transport, shared test fixtures | 4–7 days |
 | 4 | Word Scramble; Phase 3 | Algorithm, case handling, answer mapping, blank lines, edge tests, preview | 3–5 days |
@@ -27,3 +27,5 @@ Registered-user restriction configuration: 3–6 days after the Phase 1 policy s
 Transparent breakdown: core foundation, shared components, Word Scramble, and Word Search: **16–28 days**; PDF feasibility: **3–6 days**; PDF production integration and printing: **5–10 days**; core admin settings: **3–6 days**; themes and branding: **3–6 days**; testing, security review, performance measurement, and remediation: **8–16 days**; optional commercial functionality: **17–47+ days**. These are additive at phase level; PDF feasibility is discovery and does not double-count production integration. Assumptions: one experienced WordPress developer, available test site, normal client feedback, and no custom design system or mandated library. Hosting, browser, accessibility, PDF, and membership uncertainty may increase the estimate.
 
 Every phase requires relevant regression tests, actual runtime evidence where applicable, acceptance criteria from [02-FUNCTIONAL-REQUIREMENTS.md](02-FUNCTIONAL-REQUIREMENTS.md), and an updated local handover. Do not advance automatically; implementation completion, runtime testing completion, and phase approval are separate gates.
+
+Phase 1 has passed all three gates: implementation completed, developer-reported runtime testing completed, and approval for commit received. Git staging/commit, merge, and push remain separate pending operations. Phase 2 remains blocked until those operations and a new explicit authorization are complete.
