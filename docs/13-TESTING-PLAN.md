@@ -1,6 +1,18 @@
 # Testing Plan
 
-All cases are **NOT RUN**. No implementation exists in Phase 0. Every row has one requirement ID; when one scenario verifies multiple requirements, separate rows are used for bidirectional traceability.
+Most cases remain **NOT RUN**. Phase 1 static and isolated unit-style checks are recorded below as `STATIC PASS`; they do not prove WordPress integration, browser behavior, or runtime activation. Every row has one requirement ID; when one scenario verifies multiple requirements, separate rows are used for bidirectional traceability.
+
+## Phase 1 executed verification
+
+| Test ID | Requirement ID | Preconditions | Test data | Execution steps | Expected outcome | Priority | Phase | Status |
+|---|---|---|---|---|---|---|---|---|
+| TC-FOUNDATION-001 | NFR-SEC-001 | PHP CLI 8.2.12 available | All nine PHP files | Run `php -l` on every PHP file | No PHP syntax errors | P1 | 1 | STATIC PASS |
+| TC-FOUNDATION-002 | FR-ACCESS-001 | Foundation classes loaded with minimal function stubs | Default generators, duplicate, unknown action/generator | Instantiate registry/policy; register defaults; evaluate decisions | Defaults register; duplicates reject; public view allows; unknown action/generator denies | P1 | 1 | STATIC PASS |
+| TC-FOUNDATION-003 | FR-CORE-007 | Shortcode controller loaded with minimal function stubs | Two valid shortcode types | Render two instances | IDs differ and output contains the correct isolated generator identifiers | P1 | 1 | STATIC PASS |
+| TC-FOUNDATION-004 | FR-CORE-002 | Shortcode controller loaded with minimal function stubs | Missing, malformed, and unsupported `type` attributes; escaped custom label | Render each input | Missing/invalid types return safe messages and dynamic labels are escaped | P1 | 1 | STATIC PASS |
+| TC-FOUNDATION-005 | NFR-SEC-001 | Registry and shortcode classes loaded with minimal function stubs | Registry defaults before any render; translation-call counter | Initialize registry; confirm no translation call; render shortcode; confirm translation calls occur only during render | No translation function is called during registry initialization; translated output is produced at render time | P1 | 1 | STATIC PASS |
+| TC-FOUNDATION-006 | NFR-SEC-001 | `xgettext` available | Built-in label/message callback definitions | Run `xgettext` with PHP `__`/`esc_html__` keywords; inspect the generated POT | Built-in labels/messages are extracted as literal `msgid` values; no dynamic definition strings are extracted | P1 | 1 | STATIC PASS |
+| TC-FOUNDATION-007 | FR-ACCESS-001 | Policy filter stub can return true | Unknown action and unknown generator | Evaluate policy while filter attempts to allow | Unknown action/generator remains denied despite filter output | P1 | 1 | STATIC PASS |
 
 | Test ID | Requirement ID | Preconditions | Test data | Execution steps | Expected outcome | Priority | Phase | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -40,6 +52,47 @@ All cases are **NOT RUN**. No implementation exists in Phase 0. Every row has on
 | TC-REG-004 | FR-CORE-005 | Cache/CDN test environment exists | Cached page and protected PDF | Request as two users/guests | Page caching does not leak protected output; endpoint headers are private/no-store | P1 | 7/9 | NOT RUN |
 | TC-REG-005 | NFR-REL-001 | Fresh clone or copied repository exists | Missing local handover | Inspect Git history/docs/tests; create local exclusion and handover | Recovery contains only verified facts and does not modify tracked files | P2 | 0/10 | NOT RUN |
 
+## Manual WordPress runtime checklist
+
+These checks require an actual WordPress 6.5+ test site. The final results below are **DEVELOPER-REPORTED PASS** and were not independently executed in this session:
+
+1. Activate the plugin and verify no PHP warnings, fatal errors, unnecessary options, pages, tables, roles, or cron events are created.
+2. Deactivate, reactivate, and verify the plugin remains safe and does not delete data.
+3. Add `[worksheet_generator type="word-scramble"]` to a page; expect the accessible Word Scramble placeholder and stylesheet.
+4. Add `[worksheet_generator type="word-search"]` to a page; expect the accessible Word Search placeholder and stylesheet.
+5. Put both shortcodes on one page; expect two independent placeholders and no CSS/state collision.
+6. Put repeated instances of one shortcode on a page; expect unique IDs and all placeholders rendered.
+7. Use an unsupported type and omit `type`; expect safe user-facing messages without paths or internal errors.
+8. Inspect unrelated pages and the generator page; expect the stylesheet only where the shortcode renders, including dynamically rendered/page-builder content where the environment supports it.
+9. Test as an administrator and logged-out visitor; expect the default public `view_generator` policy to allow both placeholders.
+10. Insert each shortcode into an Elementor shortcode widget; expect the same safe output and scoped styles.
+11. Insert each shortcode into a Gutenberg shortcode block; expect the same safe output and scoped styles.
+12. Review PHP logs and browser console during all checks; expect no warnings, fatal errors, or console errors.
+
+## Developer-reported runtime results
+
+These results were supplied by the developer and are recorded without replacing the individual test cases above. They are not independently executed in this session.
+
+| Developer label | Mapped documentation coverage | Reported result |
+|---|---|---|
+| TC-01 Plugin activation | TC-REG-001 | PASS |
+| TC-02 Deactivation/reactivation | TC-REG-001 | PASS |
+| TC-03 Word Scramble shortcode | TC-FOUNDATION-003 | PASS |
+| TC-04 Word Search shortcode | TC-FOUNDATION-003 | PASS |
+| TC-05 Multiple generators | TC-FOUNDATION-003 | PASS |
+| TC-06 Repeated instances and unique wrapper IDs | TC-FOUNDATION-003 | PASS |
+| TC-07 Invalid generator handling | TC-FOUNDATION-004 | PASS |
+| TC-08 Missing generator handling | TC-FOUNDATION-004 | PASS |
+| TC-09 Conditional CSS loading | TC-PERF-001 | PASS |
+| TC-10 Logged-out public access | TC-ACCESS-001 | PASS |
+| TC-11 Gutenberg compatibility | TC-REG-002 | PASS |
+| TC-12 Elementor editor and frontend compatibility | TC-REG-002 | PASS — developer-reported final regression |
+| TC-13 PHP debug log — historical pre-fix | TC-FOUNDATION-005 | FAIL — 50 repeated early-translation notices |
+| TC-13 PHP debug log — developer retest after lazy translation fix | TC-FOUNDATION-005 | PASS — no new entries reported |
+| TC-13 PHP debug log and browser console — final regression | TC-FOUNDATION-005, TC-REG-002 | PASS — no new PHP notices/warnings or browser console errors reported |
+
+Additional developer-reported final evidence: plugin deactivation/reactivation passed; all generator pages refreshed successfully; the previous early-translation notice remained resolved; no new debug-log entries were observed; browser console errors were absent; and Elementor frontend and editor rendering passed. These results are developer-reported evidence, not independently reproduced in this session.
+
 ## Bidirectional traceability rule
 
-Every requirement in [02-FUNCTIONAL-REQUIREMENTS.md](02-FUNCTIONAL-REQUIREMENTS.md) must appear in at least one `Requirement ID` cell above. Every test `Requirement ID` must exist in that document. Every active requirement also has a roadmap phase in its requirement row and a test phase in this matrix. A test may not use slash-separated or abbreviated requirement IDs. All statuses remain `NOT RUN` until actual execution and verification.
+Every requirement in [02-FUNCTIONAL-REQUIREMENTS.md](02-FUNCTIONAL-REQUIREMENTS.md) must appear in at least one `Requirement ID` cell above. Every test `Requirement ID` must exist in that document. Every active requirement also has a roadmap phase in its requirement row and a test phase in this matrix. A test may not use slash-separated or abbreviated requirement IDs. Unexecuted tests remain `NOT RUN`; `STATIC PASS` is limited to the exact static or isolated command that was executed.

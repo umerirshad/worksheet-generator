@@ -2,7 +2,7 @@
 
 ## Scope
 
-This repository is the `worksheet-generator` WordPress plugin. The current baseline is Phase 0 planning only. Before any implementation, read `README.md`, `CODEX_HANDOVER.md`, the relevant documents in `docs/`, and this file. Use [the decision log](docs/15-DECISION-LOG.md) and [open questions](docs/16-OPEN-QUESTIONS.md) as the authority for unresolved choices.
+This repository is the `worksheet-generator` WordPress plugin. The current authorized work is Phase 1 foundation implementation on `feature/plugin-foundation`; later phases remain blocked. Before any implementation, read `README.md`, `CODEX_HANDOVER.md` when present, the relevant documents in `docs/`, and this file. Use [the decision log](docs/15-DECISION-LOG.md) and [open questions](docs/16-OPEN-QUESTIONS.md) as the authority for unresolved choices.
 
 ## Architectural boundaries
 
@@ -27,7 +27,7 @@ Use WordPress Coding Standards, strict comparisons, guard clauses, translatable 
 ## Workflow and testing
 
 - Inspect the base diff and current Git status before editing. Preserve unrelated work.
-- Implement only an approved roadmap phase. Do not refactor unrelated code.
+- Implement only the explicitly approved roadmap phase. Do not refactor unrelated code or begin the next phase automatically.
 - Add or update tests and documentation in the same phase. Run static, unit, integration, REST/security, browser, PDF, accessibility, and performance checks appropriate to the change.
 - Record actual commands and results; never fabricate a pass. Unrun cases remain `NOT RUN`.
 - No automatic commits, pushes, branches, dependency installation, database changes, activation/deactivation, or destructive operations.
@@ -53,6 +53,6 @@ Update the authoritative document when a decision changes, then update traceabil
 
 If `CODEX_HANDOVER.md` is absent in a fresh clone, do not treat that as evidence that work was never done. Reconcile current Git status and history, existing implementation, permanent `README.md`/`docs/` documentation, and existing test evidence. Reconstruct only verified facts. Establish the local-only exclusion with `git check-ignore -v CODEX_HANDOVER.md` and add `/CODEX_HANDOVER.md` only to that clone's `.git/info/exclude` if needed; never alter tracked files, fabricate history, or claim unverified tests.
 
-## Current Phase 0 rule
+## Current Phase 1 boundary
 
-Only Markdown documentation may be created or updated in this phase. Do not create PHP, JavaScript, CSS, HTML, SQL, JSON, Composer, image, or executable files. Do not modify anything outside this plugin directory.
+Phase 1 implementation is authorized only on `feature/plugin-foundation`: bootstrap, lightweight namespace autoloading, lifecycle guards, registry placeholders, shortcode integration, scoped placeholder CSS, conditional asset registration/loading, centralized default-public authorization policy, and related documentation/tests. Do not implement generator algorithms/forms, PDF/SVG rendering, REST endpoints without an immediate Phase 1 requirement, themes, admin settings, tables, saved worksheets, quotas, memberships, analytics, dashboards, or additional generators. Do not install dependencies, create Composer configuration, activate/deactivate anything automatically, modify outside this plugin directory, or create Git commits/branches/tags/pushes. After Phase 1, restore a phase-specific boundary before further work.
