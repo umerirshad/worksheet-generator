@@ -1,0 +1,27 @@
+# Operating system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE and editor settings
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+/tmp/
+
+# Local development dependencies and generated release archives
+/vendor/
+/node_modules/
+*.zip
+*.tar.gz
