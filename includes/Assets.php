@@ -33,6 +33,14 @@ final class Assets {
 			array(),
 			WSG_VERSION
 		);
+
+		wp_register_script(
+			'wsg-frontend',
+			WSG_URL . 'assets/js/frontend.js',
+			array(),
+			WSG_VERSION,
+			true
+		);
 	}
 
 	/**
@@ -46,5 +54,9 @@ final class Assets {
 		}
 
 		wp_enqueue_style( 'wsg-frontend' );
+		if ( ! wp_script_is( 'wsg-frontend', 'registered' ) ) {
+			$this->register_styles();
+		}
+		wp_enqueue_script( 'wsg-frontend' );
 	}
 }

@@ -31,6 +31,9 @@ final class Plugin {
 	/** @var ShortcodeController */
 	private $shortcode;
 
+	/** @var Api\ValidationController */
+	private $validation;
+
 	/**
 	 * Prevent duplicate initialization.
 	 *
@@ -64,12 +67,15 @@ final class Plugin {
 		$this->registry      = new GeneratorRegistry();
 		$this->authorization = new AuthorizationPolicy( $this->registry );
 		$this->assets        = new Assets();
+		$normalizer          = new Domain\Input\WorksheetInputNormalizer( $this->registry );
+		$this->validation    = new Api\ValidationController( $normalizer, $this->authorization );
 		$this->shortcode     = new ShortcodeController( $this->registry, $this->authorization, $this->assets );
 
 		$this->registry->register_defaults();
 		$this->registry->register_hooks();
 		$this->assets->register_hooks();
 		$this->shortcode->register_hooks();
+		$this->validation->register_hooks();
 
 		$this->initialized = true;
 	}

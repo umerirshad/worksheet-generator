@@ -16,7 +16,7 @@ final class AuthorizationPolicy {
 	private $registry;
 
 	/** @var array<int, string> */
-	private $public_actions = array( 'view_generator' );
+	private $public_actions = array( 'view_generator', 'validate_input' );
 
 	/**
 	 * @param GeneratorRegistry $registry Generator registry.

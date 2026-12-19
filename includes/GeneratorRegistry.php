@@ -7,12 +7,18 @@
 
 namespace WorksheetGenerator;
 
+use WorksheetGenerator\Domain\Input\EnglishEntryValidator;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
 final class GeneratorRegistry {
-	/** @var array<string, array<string, string>> */
+	const GRID_MIN     = 5;
+	const GRID_MAX     = 20;
+	const GRID_DEFAULT = 12;
+
+	/** @var array<string, array<string, mixed>> */
 	private $generators = array();
 
 	/**
@@ -30,6 +36,10 @@ final class GeneratorRegistry {
 				'message' => static function () {
 					return __( 'This generator is currently under development.', 'worksheet-generator' );
 				},
+				'min_distinct'     => 2,
+				'max_entries'      => 20,
+				'max_entry_length' => 30,
+				'options'          => array(),
 			)
 		);
 		$this->register(
@@ -39,8 +49,12 @@ final class GeneratorRegistry {
 					return __( 'Word Search Generator', 'worksheet-generator' );
 				},
 				'message' => static function () {
-					return __( 'This generator is currently under development.', 'worksheet-generator' );
+					return __( 'Create a vocabulary grid from a list of words and phrases.', 'worksheet-generator' );
 				},
+				'grid'             => true,
+				'max_entries'      => 17,
+				'max_entry_length' => 20,
+				'options'          => array( 'columns', 'rows', 'diagonals' ),
 			)
 		);
 	}
@@ -58,6 +72,7 @@ final class GeneratorRegistry {
 		if (
 			'' === $id
 			|| isset( $this->generators[ $id ] )
+			|| ( isset( $definition['entry_validator'] ) && ! is_callable( $definition['entry_validator'] ) )
 			|| ! isset( $definition['label'], $definition['message'] )
 			|| ( ! is_string( $definition['label'] ) && ! is_callable( $definition['label'] ) )
 			|| ( ! is_string( $definition['message'] ) && ! is_callable( $definition['message'] ) )
@@ -66,8 +81,16 @@ final class GeneratorRegistry {
 		}
 
 		$this->generators[ $id ] = array(
-			'label'   => $definition['label'],
-			'message' => $definition['message'],
+			'entry_validator'   => $definition['entry_validator'] ?? array( EnglishEntryValidator::class, 'validate' ),
+			'min_entries'       => $definition['min_entries'] ?? 1,
+			'min_letters'       => $definition['min_letters'] ?? 2,
+			'min_distinct'      => $definition['min_distinct'] ?? 1,
+			'grid'              => $definition['grid'] ?? false,
+			'label'             => $definition['label'],
+			'message'           => $definition['message'],
+			'max_entries'      => isset( $definition['max_entries'] ) ? (int) $definition['max_entries'] : 20,
+			'max_entry_length' => isset( $definition['max_entry_length'] ) ? (int) $definition['max_entry_length'] : 30,
+			'options'          => isset( $definition['options'] ) && is_array( $definition['options'] ) ? array_values( $definition['options'] ) : array(),
 		);
 
 		return true;
