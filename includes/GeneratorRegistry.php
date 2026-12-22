@@ -7,6 +7,7 @@
 
 namespace WorksheetGenerator;
 
+use WorksheetGenerator\Domain\Generator\GeneratorInterface;
 use WorksheetGenerator\Domain\Input\EnglishEntryValidator;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -21,8 +22,22 @@ final class GeneratorRegistry {
 	/** @var array<string, array<string, mixed>> */
 	private $generators = array();
 
+	private $modules = array();
+
+	public function bind_module( GeneratorInterface $module ) {
+		$id = $module->get_slug();
+		if ( ! $this->has( $id ) || isset( $this->modules[ $id ] ) ) {
+			throw new \LogicException( 'Expected a registered, unbound generator.' );
+		}
+		$this->modules[ $id ] = $module;
+	}
+
+	public function module( $id ) {
+		return is_string( $id ) ? ( $this->modules[ $id ] ?? null ) : null;
+	}
+
 	/**
-	 * Register the current placeholder generators.
+	 * Register the built-in generator definitions.
 	 *
 	 * @return void
 	 */
@@ -34,7 +49,7 @@ final class GeneratorRegistry {
 					return __( 'Word Scramble Generator', 'worksheet-generator' );
 				},
 				'message' => static function () {
-					return __( 'This generator is currently under development.', 'worksheet-generator' );
+					return __( 'Create a word scramble from your words and phrases.', 'worksheet-generator' );
 				},
 				'min_distinct'     => 2,
 				'max_entries'      => 20,

@@ -72,7 +72,11 @@ final class Plugin {
 		$this->shortcode     = new ShortcodeController( $this->registry, $this->authorization, $this->assets );
 
 		$this->registry->register_defaults();
+		$capabilities = new Domain\Generator\GeneratorCapabilities( $this->registry->get( 'word-scramble' ) );
+		$this->registry->bind_module( new Generators\WordScramble\WordScrambleGenerator( $capabilities ) );
 		$this->registry->register_hooks();
+		$generation = new Api\GenerationController( $normalizer, $this->authorization, $this->registry, new Application\GeneratorExecutionService() );
+		$generation->register_hooks();
 		$this->assets->register_hooks();
 		$this->shortcode->register_hooks();
 		$this->validation->register_hooks();

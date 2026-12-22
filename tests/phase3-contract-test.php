@@ -67,7 +67,35 @@ if ( in_array( '--browser-fixture', $argv, true ) ) {
 		echo $html;
 	}
 	echo '<template id="late-widget">', $shortcode->render( array( 'type' => 'word-scramble' ) ), '</template>';
-	echo '<script>', file_get_contents( $base . '/assets/js/frontend.js' ), '</script><script>', file_get_contents( __DIR__ . '/phase3-browser-test.js' ), '</script></body></html>';
+	$generator = new \WorksheetGenerator\Generators\WordScramble\WordScrambleGenerator( new \WorksheetGenerator\Domain\Generator\GeneratorCapabilities( $registry->get( 'word-scramble' ) ) );
+	$service = new GeneratorExecutionService();
+	$cases = array();
+	foreach ( array(
+		'sample' => PreviewFixture::for_generator( 'word-scramble' )['words'],
+		'custom' => array( 'Ice Cream', 'AAB', 'AB' ),
+		'ordinary' => explode( ' ', 'Maple River Stone Tulip Cloud Morning Sky Pear Daisy Garden Forest Mountain Dawn Glow Lime Gold Leaf Mint Ocean Rain' ),
+		'vocabulary' => explode( ' ', 'Apple Mango Orange Banana Elephant Computer School Teacher Student Education Planet Rocket Galaxy Meteor Garden Window Pencil Notebook Mountain River' ),
+		'phrases' => explode( '|', 'International Communication|Environmental Protection|Information Technology|Artificial Intelligence|Computer Programming|Scientific Investigation|Educational Development|Professional Experience|Business Administration|Creative Problem Solving|Geographical Exploration|Mathematical Calculation|Transportation Management|Agricultural Development|Communication Technology|Organizational Structure|Environmental Conservation|Technological Advancement|International Cooperation|Scientific Research Methods' ),
+		'mixed' => array( 'AB', 'ABCDEFGHIJKLMNO', 'ABCDEFGHIJKLMNOP', str_repeat( 'AB', 15 ) ),
+		'maximum' => array_map( static fn( $i ) => str_repeat( 'A', 28 ) . 'B' . chr( 65 + $i ), range( 0, 19 ) ),
+		'long' => array_map( static fn( $i ) => str_repeat( 'A', 14 ) . ' ' . str_repeat( 'B', 14 ) . chr( 65 + $i ), range( 0, 19 ) ),
+	) as $name => $words ) {
+		$data = $normalizer->normalize( array( 'generator_id' => 'word-scramble', 'source_lines' => $words ) )->get_data();
+		$cases[ $name ] = array( 'words' => $words );
+		foreach ( array( 'create', 'shuffle' ) as $action ) {
+			$result = $service->execute( $generator, new WorksheetInput( $data ) )->to_public_array();
+			$result['message'] = sprintf( 'Worksheet created with %d questions.', count( $words ) );
+			$cases[ $name ][ $action ] = $result;
+			$data['previous_student_tokens'] = array_column( $result['layout']['rows'], 'scrambled' );
+		}
+	}
+	echo '<script>window.wsgCases=', json_encode( $cases ), ';</script><script>', file_get_contents( $base . '/assets/js/frontend.js' ), '</script>';
+	if ( in_array( '--visual', $argv, true ) ) {
+		echo '<script>window.fetch=async()=>({ok:true,json:async()=>window.wsgCases.sample.create});document.querySelector("[data-wsg-sample]").click();</script>';
+	} else {
+		echo '<script>', file_get_contents( __DIR__ . '/phase4-browser-test.js' ), '</script><script>', file_get_contents( __DIR__ . '/phase3-browser-test.js' ), '</script>';
+	}
+	echo '</body></html>';
 	exit;
 }
 
@@ -227,13 +255,14 @@ foreach ( array(
 	}
 }
 $private = array( 'nested' => array( 'answers' => 'private-marker' ) );
+$data = $normalizer->normalize( array( 'generator_id' => 'word-search', 'source_lines' => array( 'Pear' ) ) )->get_data();
 $result  = new WorksheetResult( $data + $private, $layout, $private );
 check( $private === $result->get_internal_data() && false === strpos( json_encode( $result->to_public_array() ), 'private-marker' ), 'Internal data exclusion' );
 
 $generator = new class implements GeneratorInterface {
 	public $result;
 	public $calls = array();
-	public function get_slug() { return 'test'; }
+	public function get_slug() { return 'word-search'; }
 	public function get_capabilities() { return array(); }
 	public function validate( WorksheetInput $input ) { $this->calls[] = 'validate'; }
 	public function generate( WorksheetInput $input ) { $this->calls[] = 'generate'; return $this->result; }
@@ -251,12 +280,7 @@ try {
 }
 
 $scramble = PreviewFixture::for_generator( 'word-scramble' );
-check( count( $scramble['words'] ) === count( $scramble['scrambled'] ), 'Scramble row count' );
-foreach ( $scramble['words'] as $index => $word ) {
-	$word  = strtoupper( $word );
-	$token = $scramble['scrambled'][ $index ];
-	check( $word !== $token && count_chars( $word, 1 ) === count_chars( $token, 1 ), 'Scramble multiset ' . $word );
-}
+check( 6 === count( $scramble['words'] ) && ! isset( $scramble['scrambled'] ), 'Scramble sample supplies input only' );
 $search = PreviewFixture::for_generator( 'word-search' );
 check( count( $search['grid'] ) === $search['config']['rows'], 'Search row count' );
 foreach ( $search['grid'] as $row ) {

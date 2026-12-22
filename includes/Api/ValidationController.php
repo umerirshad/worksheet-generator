@@ -15,7 +15,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 final class ValidationController {
-	private const MAX_BODY_BYTES = 16384;
 
 	/** @var WorksheetInputNormalizer */
 	private $normalizer;
@@ -35,14 +34,10 @@ final class ValidationController {
 
 	/** Apply the route's body budget before REST argument validation decodes JSON. */
 	public function check_request_size( $response, $server, $request ) {
-		if ( null === $response && 'POST' === $request->get_method() && 0 === strcasecmp( '/worksheet-generator/v1/validate', $request->get_route() ) && strlen( $request->get_body() ) > self::MAX_BODY_BYTES ) {
-			return $this->oversized_request();
+		if ( null === $response && 'POST' === $request->get_method() && in_array( strtolower( $request->get_route() ), array( '/worksheet-generator/v1/validate', '/worksheet-generator/v1/generate' ), true ) && strlen( $request->get_body() ) > WorksheetRequest::MAX_BODY_BYTES ) {
+			return WorksheetRequest::oversized_request();
 		}
 		return $response;
-	}
-
-	private function oversized_request() {
-		return new \WP_Error( 'wsg_invalid_input', __( 'Shorten the worksheet input and try again.', 'worksheet-generator' ), array( 'status' => 400, 'errors' => array() ) );
 	}
 
 	public function register_routes() {
@@ -66,21 +61,9 @@ final class ValidationController {
 	}
 
 	public function validate( $request ) {
-		$body = $request->get_body();
-		if ( strlen( $body ) > self::MAX_BODY_BYTES ) {
-			return $this->oversized_request();
-		}
-
-		// Preserve JSON object/list distinctions, including empty and numeric-key objects.
-		$input = json_decode( $body, false, 16 );
-		if ( $input instanceof \stdClass ) {
-			$input = get_object_vars( $input );
-			if ( array_key_exists( 'generator_config', $input ) ) {
-				$config = $input['generator_config'];
-				$input['generator_config'] = $config instanceof \stdClass ? get_object_vars( $config ) : null;
-			}
-		} else {
-			$input = null;
+		$input = WorksheetRequest::decode( $request );
+		if ( $input instanceof \WP_Error ) {
+			return $input;
 		}
 		$result = $this->normalizer->normalize( $input );
 		if ( ! $result->is_valid() ) {

@@ -2,7 +2,7 @@
 (async function () {
     'use strict';
 
-    const widths = [320, 375, 768, 1024, 1280, 1440];
+    const widths = [320, 360, 375, 390, 414, 480, 768, 1024, 1280, 1440];
     if (window === window.top) {
         const source = '<!doctype html>' + document.documentElement.outerHTML;
         const report = document.createElement('pre');
@@ -13,7 +13,13 @@
             frame.height = 2400;
             frame.srcdoc = source;
             const finished = new Promise(resolve => {
-                window.addEventListener('message', event => resolve(event.data), { once: true });
+                function onResult(event) {
+                    if (event.source !== frame.contentWindow || typeof event.data !== 'string' ||
+                        (event.data !== 'PASS' && !event.data.startsWith('FAIL '))) { return; }
+                    window.removeEventListener('message', onResult);
+                    resolve(event.data);
+                }
+                window.addEventListener('message', onResult);
             });
             document.body.append(frame);
             const result = await finished;
@@ -26,15 +32,118 @@
     function check(value, message) {
         if (!value) { throw new Error(message); }
     }
+    function inside(box, outer) {
+        return box.left >= outer.left - 1 && box.right <= outer.right + 1 &&
+            box.top >= outer.top - 1 && box.bottom <= outer.bottom + 1;
+    }
+
+    function overlaps(a, b) {
+        return a.left < b.right - 1 && b.left < a.right - 1 &&
+            a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    }
+
+    function textBoxes(element) {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return [...range.getClientRects()].filter(box => box.width && box.height);
+    }
+
+    function checkToolbar(root, translated = false) {
+        const panel = root.querySelector('.wsg-generator__preview');
+        const buttons = [...panel.querySelectorAll('[data-wsg-action]')];
+        const boxes = buttons.map(button => button.getBoundingClientRect());
+        const labels = buttons.map(textBoxes);
+        const [shuffle, print, worksheet, key] = boxes;
+        const panelBox = panel.getBoundingClientRect();
+        buttons.forEach((button, i) => {
+            const info = root.dataset.wsgGenerator + ' ' + button.textContent;
+            check(button.disabled && boxes[i].height >= 44 && inside(boxes[i], panelBox), 'Toolbar target: ' + info);
+            check(button.scrollWidth <= button.clientWidth + 1 && labels[i].length &&
+                labels[i].every(text => inside(text, boxes[i])), 'Button label fit: ' + info);
+            boxes.slice(0, i).forEach((other, j) => {
+                check(!overlaps(other, boxes[i]) && !labels[j].some(a => labels[i].some(b => overlaps(a, b))), 'Toolbar collision: ' + info);
+            });
+        });
+        const narrow = panel.clientWidth <= 30 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+        if (narrow) {
+            const downloads = panel.querySelector('.wsg-generator__downloads');
+            const style = getComputedStyle(downloads);
+            const available = downloads.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            check(Math.abs(worksheet.width - available) <= 1 && Math.abs(key.width - available) <= 1 &&
+                Math.abs(key.top - worksheet.bottom - parseFloat(style.rowGap)) <= 1, 'Full-width stacked download rows');
+            check(panel.querySelector('h3').getBoundingClientRect().bottom <= shuffle.top &&
+                worksheet.top >= Math.max(shuffle.bottom, print.bottom), 'Heading and action rows');
+            if (!translated && panel.clientWidth >= 290) { check(Math.abs(shuffle.top - print.top) < 1, 'Adjacent English actions'); }
+        } else {
+            check(Math.abs(worksheet.top - key.top) <= 1, 'Wide downloads share a row');
+        }
+        check(document.documentElement.scrollWidth <= innerWidth, 'Document width during toolbar audit');
+    }
+
+    function checkComponents(root) {
+        const settings = root.querySelector('aside').getBoundingClientRect();
+        const controls = root.querySelectorAll('aside button, aside select, [type="number"], [data-wsg-count], [data-wsg-field-errors], .wsg-generator__preview-top h3, .wsg-paper__footer');
+        const canvas = document.createElement('canvas').getContext('2d');
+        for (const control of controls) {
+            const box = control.getBoundingClientRect();
+            const limit = control.closest('aside') ? settings : root.querySelector('.wsg-generator__preview').getBoundingClientRect();
+            const label = control.name || control.textContent.trim();
+            check(inside(box, limit) && control.scrollWidth <= control.clientWidth + 1, 'Component fit: ' + label);
+            if (control.matches('select, input')) {
+                const style = getComputedStyle(control);
+                canvas.font = style.font;
+                const text = control.selectedOptions?.[0].text || control.value;
+                const width = control.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+                check(canvas.measureText(text).width + 15 <= width + 1, 'Native control text and arrow fit: ' + label);
+            } else {
+                check(textBoxes(control).every(text => inside(text, box)), 'Component text fit: ' + label);
+            }
+        }
+    }
+
+    function testResponsiveControls(root) {
+        const theme = document.createElement('style');
+        theme.textContent = '[type=button], [type=submit], button { white-space: nowrap; }';
+        document.head.append(theme);
+        const buttons = [...root.querySelectorAll('[data-wsg-action]')];
+        const originals = buttons.map(button => button.textContent);
+        const error = root.querySelector('[data-wsg-error]');
+        error.textContent = 'Line 20: This entry duplicates an earlier word. Please enter a different word or phrase.';
+        check(textBoxes(error).every(box => inside(box, error.getBoundingClientRect())), 'Wrapped validation feedback');
+        error.textContent = '';
+        checkToolbar(root);
+        checkComponents(root);
+        if (innerWidth >= 1024) {
+            root.style.width = '375px';
+            checkToolbar(root);
+            checkComponents(root);
+        }
+        const translations = ['Buchstaben erneut mischen', 'Das vollständige Arbeitsblatt drucken',
+            'Das vollständige Arbeitsblatt als PDF herunterladen', 'Den vollständigen Lösungsschlüssel als PDF herunterladen'];
+        buttons.forEach((button, i) => { button.textContent = translations[i]; });
+        document.documentElement.style.fontSize = '125%';
+        checkToolbar(root, true);
+        document.documentElement.style.fontSize = '';
+        buttons.forEach((button, i) => { button.textContent = originals[i]; });
+        root.style.width = '';
+        theme.remove();
+    }
+
     const tick = () => new Promise(resolve => setTimeout(resolve, 0));
     const requests = [];
     // Ignore cancellation to exercise revision guards independently of browser support.
     if (innerWidth <= 768) { window.AbortController = undefined; }
-    window.fetch = (url, options) => new Promise((resolve, reject) => requests.push({ resolve, reject, body: JSON.parse(options.body) }));
+    window.fetch = (url, options) => new Promise((resolve, reject) => requests.push({ url, resolve, reject, body: JSON.parse(options.body) }));
 
     try {
         const roots = Array.from(document.querySelectorAll('[data-wsg-generator]'));
+        check(roots.map(root => root.dataset.wsgGenerator).join() === 'word-scramble,word-search', 'Both generator fixtures present');
         for (const root of roots) {
+            testResponsiveControls(root);
+            if (root.dataset.wsgGenerator === 'word-scramble') {
+                await testScramble(root, requests, check, tick);
+                continue;
+            }
             const get = selector => root.querySelector(selector);
             const form = get('form');
             const fields = form.elements;
@@ -75,9 +184,6 @@
                     check(!content.childElementCount, 'Grid edit ' + name);
                     sample.click();
                 }
-            } else {
-                const rows = Array.from(content.querySelectorAll('.wsg-paper__scramble-row'));
-                check(rows.length === words.length && rows.every((row, i) => row.firstElementChild.textContent === (i + 1) + '.' && row.lastElementChild.textContent === ''), 'Blank numbered rows');
             }
             for (const theme of ['botanical', 'plain', 'orbit']) {
                 edit('theme_id', theme);
@@ -95,6 +201,7 @@
             submit();
             check(requests.length === before + 1, 'Duplicate prevented');
             const first = requests.at(-1);
+            check(first.url.endsWith('/validate'), 'Search posts to validation endpoint');
             edit('words', 'Custom');
             check(!content.childElementCount && !get('[data-wsg-pending]').hidden, 'Custom pending');
             submit();
@@ -177,9 +284,9 @@
         check(new Set(ids).size === ids.length, 'Distinct widget IDs');
         ready([widget]);
         ready([widget]);
+        const before = requests.length;
         clone.querySelector('[data-wsg-sample]').click();
         check(clone.querySelector('[name="words"]').value.split('\n').length === 6, 'Late widget initialized');
-        const before = requests.length;
         clone.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
         check(requests.length === before + 1, 'Widget initialized only once');
         parent.postMessage('PASS', '*');

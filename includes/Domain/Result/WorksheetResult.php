@@ -32,6 +32,15 @@ final class WorksheetResult {
 	}
 
 	public function to_public_array() {
+		$layout = $this->layout->to_array();
+		if ( isset( $layout['rows'] ) ) {
+			return array(
+				'generator_id'   => $this->metadata['generator_id'] ?? null,
+				'schema_version' => $this->metadata['schema_version'] ?? null,
+				'item_count'     => count( $layout['rows'] ),
+				'layout'         => $layout,
+			);
+		}
 		return array(
 			'result_id'         => isset( $this->metadata['result_id'] ) ? (string) $this->metadata['result_id'] : '',
 			'schema_version'    => isset( $this->metadata['schema_version'] ) ? (string) $this->metadata['schema_version'] : '1',
