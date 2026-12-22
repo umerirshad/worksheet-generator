@@ -55,15 +55,21 @@ final class ShortcodeController {
 				esc_html( $this->resolve_text( $definition['message'] ) )
 			);
 		}
-		$fixture = PreviewFixture::for_generator( $type );
+		$scramble = 'word-scramble' === $type;
+		$fixture  = PreviewFixture::for_generator( $type );
 		ob_start();
 		?>
-		<section id="<?php echo esc_attr( $id ); ?>" class="wsg-generator wsg-generator--<?php echo esc_attr( $type ); ?>" data-wsg-generator="<?php echo esc_attr( $type ); ?>" data-wsg-endpoint="<?php echo esc_url( rest_url( 'worksheet-generator/v1/validate' ) ); ?>"
+		<section id="<?php echo esc_attr( $id ); ?>" class="wsg-generator wsg-generator--<?php echo esc_attr( $type ); ?>" data-wsg-generator="<?php echo esc_attr( $type ); ?>" data-wsg-endpoint="<?php echo esc_url( rest_url( $scramble ? 'worksheet-generator/v1/generate' : 'worksheet-generator/v1/validate' ) ); ?>"
+			<?php if ( $scramble ) : ?>
+			data-wsg-creating="<?php esc_attr_e( 'Creating Worksheet…', 'worksheet-generator' ); ?>"
+			data-wsg-shuffling="<?php esc_attr_e( 'Shuffling…', 'worksheet-generator' ); ?>"
+			data-wsg-page="<?php /* translators: 1: current page, 2: total pages. */ esc_attr_e( 'Page %1$d of %2$d', 'worksheet-generator' ); ?>"
+			<?php endif; ?>
 			data-wsg-sample-label="<?php esc_attr_e( 'Sample worksheet', 'worksheet-generator' ); ?>"
 			data-wsg-errors-label="<?php esc_attr_e( 'Please correct the following entries:', 'worksheet-generator' ); ?>"
 			data-wsg-validating="<?php esc_attr_e( 'Validating worksheet settings…', 'worksheet-generator' ); ?>"
 			data-wsg-valid="<?php esc_attr_e( 'Your worksheet settings are valid.', 'worksheet-generator' ); ?>"
-			data-wsg-unavailable="<?php esc_attr_e( 'Settings could not be validated. Please try again.', 'worksheet-generator' ); ?>" aria-labelledby="<?php echo esc_attr( $id ); ?>-title">
+			data-wsg-unavailable="<?php echo esc_attr( $scramble ? __( "We couldn't create your worksheet. Please try again.", 'worksheet-generator' ) : __( 'Settings could not be validated. Please try again.', 'worksheet-generator' ) ); ?>" aria-labelledby="<?php echo esc_attr( $id ); ?>-title">
 			<h2 id="<?php echo esc_attr( $id ); ?>-title" class="wsg-generator__sr-only"><?php echo esc_html( $this->resolve_text( $definition['label'] ) ); ?></h2>
 			<div class="wsg-generator__layout">
 				<aside class="wsg-generator__settings">
@@ -78,7 +84,7 @@ final class ShortcodeController {
 						<?php if ( 'word-search' === $type ) : ?>
 						<div class="wsg-generator__row wsg-generator__row--fields"><div><label for="<?php echo esc_attr( $id ); ?>-columns"><?php esc_html_e( 'Columns', 'worksheet-generator' ); ?></label><input id="<?php echo esc_attr( $id ); ?>-columns" name="columns" type="number" min="<?php echo (int) GeneratorRegistry::GRID_MIN; ?>" max="<?php echo (int) GeneratorRegistry::GRID_MAX; ?>" value="<?php echo (int) GeneratorRegistry::GRID_DEFAULT; ?>"></div><div><label for="<?php echo esc_attr( $id ); ?>-rows"><?php esc_html_e( 'Rows', 'worksheet-generator' ); ?></label><input id="<?php echo esc_attr( $id ); ?>-rows" name="rows" type="number" min="<?php echo (int) GeneratorRegistry::GRID_MIN; ?>" max="<?php echo (int) GeneratorRegistry::GRID_MAX; ?>" value="<?php echo (int) GeneratorRegistry::GRID_DEFAULT; ?>"></div></div><label class="wsg-generator__check"><input name="diagonals" type="checkbox" checked> <?php esc_html_e( 'Include diagonals', 'worksheet-generator' ); ?></label>
 						<?php endif; ?>
-						<p class="wsg-generator__error" id="<?php echo esc_attr( $id ); ?>-error" data-wsg-error role="alert"></p><button type="submit" class="wsg-generator__primary" disabled><?php esc_html_e( 'Validate worksheet settings', 'worksheet-generator' ); ?> <span aria-hidden="true">→</span></button>
+						<p class="wsg-generator__error" id="<?php echo esc_attr( $id ); ?>-error" data-wsg-error role="alert"></p><button type="submit" class="wsg-generator__primary" disabled><?php echo esc_html( $scramble ? __( 'Create Worksheet', 'worksheet-generator' ) : __( 'Validate worksheet settings', 'worksheet-generator' ) ); ?> <span aria-hidden="true">→</span></button>
 					</form>
 				</aside>
 				<section class="wsg-generator__preview" aria-label="<?php esc_attr_e( 'Worksheet preview', 'worksheet-generator' ); ?>"><div class="wsg-generator__row wsg-generator__preview-top"><h3><?php esc_html_e( 'Worksheet preview', 'worksheet-generator' ); ?></h3><div><button type="button" class="wsg-generator__secondary" data-wsg-action="shuffle" disabled><?php esc_html_e( 'Shuffle', 'worksheet-generator' ); ?></button> <button type="button" class="wsg-generator__secondary" data-wsg-action="print" disabled><?php esc_html_e( 'Print worksheet', 'worksheet-generator' ); ?></button></div></div><div class="wsg-generator__downloads"><button type="button" class="wsg-generator__secondary" disabled data-wsg-action="worksheet-pdf"><?php esc_html_e( 'Download Worksheet PDF', 'worksheet-generator' ); ?></button><button type="button" class="wsg-generator__secondary" disabled data-wsg-action="answer-key-pdf"><?php esc_html_e( 'Download Answer Key PDF', 'worksheet-generator' ); ?></button></div><p class="wsg-generator__notice" data-wsg-status role="status"></p>
@@ -91,14 +97,14 @@ final class ShortcodeController {
 						<div class="wsg-paper__empty" data-wsg-guide>
 							<h4><?php esc_html_e( 'Your worksheet preview will appear here', 'worksheet-generator' ); ?></h4>
 							<p data-wsg-initial><?php esc_html_e( 'Enter your words or load a sample to get started.', 'worksheet-generator' ); ?></p>
-							<p data-wsg-pending hidden><?php esc_html_e( 'Check your custom words with Validate worksheet settings. Load a sample to see a worksheet.', 'worksheet-generator' ); ?></p>
+							<p data-wsg-pending hidden><?php echo esc_html( $scramble ? __( 'Choose Create Worksheet to use your words.', 'worksheet-generator' ) : __( 'Check your custom words with Validate worksheet settings. Load a sample to see a worksheet.', 'worksheet-generator' ) ); ?></p>
 							<button type="button" data-wsg-sample><?php esc_html_e( 'Try a sample worksheet', 'worksheet-generator' ); ?></button>
 						</div>
 						<div data-wsg-content hidden></div>
 						<template data-wsg-fixture data-wsg-input="<?php echo esc_attr( wp_json_encode( array_intersect_key( $fixture, array_flip( array( 'title', 'words', 'config' ) ) ) ) ); ?>">
 							<?php echo $this->render_fixture( $fixture, $type ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 						</template>
-						<div class="wsg-paper__footer"><?php esc_html_e( 'Worksheet Studio', 'worksheet-generator' ); ?> <span><?php esc_html_e( 'Student worksheet', 'worksheet-generator' ); ?></span></div>
+						<div class="wsg-paper__footer"><span class="wsg-paper__brand"><?php esc_html_e( 'Worksheet Studio', 'worksheet-generator' ); ?></span> <span><?php esc_html_e( 'Student worksheet', 'worksheet-generator' ); ?></span></div>
 					</div></div>
 					<div class="wsg-generator__row wsg-generator__preview-bottom"><small><?php esc_html_e( 'US Letter · Portrait', 'worksheet-generator' ); ?></small><small data-wsg-summary role="status"></small></div></section>
 			</div>
@@ -121,10 +127,7 @@ final class ShortcodeController {
 			$output .= '</div>';
 		} else {
 			$output .= '<div class="wsg-paper__scramble"><div class="wsg-paper__scramble-head"><span>' . esc_html__( 'No.', 'worksheet-generator' ) . '</span><span>' . esc_html__( 'Scrambled word', 'worksheet-generator' ) . '</span><span>' . esc_html__( 'Your answer', 'worksheet-generator' ) . '</span></div>';
-			foreach ( $fixture['scrambled'] as $index => $token ) {
-				$output .= '<div class="wsg-paper__scramble-row"><span>' . ( $index + 1 ) . '.</span><strong data-wsg-case-text>' . esc_html( $token ) . '</strong><i></i></div>';
-			}
-			$output .= '</div>';
+			$output .= '<ol class="wsg-paper__questions"></ol></div>';
 		}
 		return $output;
 	}

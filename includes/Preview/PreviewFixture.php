@@ -1,6 +1,6 @@
 <?php
 /**
- * Reviewed student samples. Grid rows and scrambled tokens are fixed data.
+ * Reviewed sample inputs and the fixed Word Search example grid.
  *
  * @package WorksheetGenerator
  */
@@ -30,8 +30,6 @@ final class PreviewFixture {
 				'columns'   => strlen( $sample['grid'][0] ),
 				'diagonals' => false,
 			);
-		} else {
-			$sample['scrambled'] = array( 'TNALPE', 'KETROC', 'TIBOR', 'TEMOC', 'XAGYAL', 'TORMEE' );
 		}
 
 		return $sample;

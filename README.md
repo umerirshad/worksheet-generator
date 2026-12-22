@@ -1,10 +1,10 @@
 # Worksheet Generator
 
-Worksheet Generator is a WordPress plugin foundation for educational worksheet generators. The current development version provides separate, responsive Word Scramble and Word Search form shells with shared server-side validation.
+Worksheet Generator creates student Word Scramble worksheets in WordPress. Its separate Word Search interface offers settings validation and a sample puzzle.
 
 ## Status
 
-Version `0.1.0` is an unreleased development version. The foundation, shortcode integration, centralized authorization policy, shared input contracts, stateless REST validation, accessible frontend state handling, and responsive worksheet previews are implemented. Puzzle algorithms, PDF export, answer-key downloads, persistence, quotas, and admin settings are not yet available.
+Version `0.1.0` is an unreleased development version.
 
 ## Requirements
 
@@ -26,7 +26,9 @@ The plugin does not create pages, roles, database tables, scheduled events, or s
 [worksheet_generator type="word-search"]
 ```
 
-Each shortcode renders only its requested generator with isolated settings and preview state. The paper starts empty. Load a sample to display a matching student worksheet, or enter your own words and validate the settings. Changing sample words or grid settings clears the sample preview. Validation keeps your input on the page. If a word needs correction, the textarea receives focus and the message identifies its original line. Missing or unsupported generator types return a safe validation message.
+Each shortcode starts with an empty preview. In Word Scramble, enter up to 20 English words or phrases and select **Create Worksheet**, or load the sample. Phrases scramble as one continuous sequence of letters. **Shuffle** keeps the question order and changes each arrangement when another is possible. Title, theme and letter case update the paper immediately. Longer worksheets continue on numbered pages. Refreshing the page clears the worksheet.
+
+Word Search retains its 12 × 12 sample and validates custom settings. In both forms, feedback identifies the original input line and preserves the words for correction.
 
 ## Extension hooks
 
@@ -37,4 +39,4 @@ Extensions should validate their definitions, avoid executing translation calls 
 
 ## Current limitations
 
-The plugin does not yet generate puzzles or provide answer-key previews, printing, PDF downloads, saved worksheets, quotas, membership integrations, analytics, or admin settings.
+The plugin does not yet generate custom Word Search grids or provide answer-key previews, printing, PDF downloads, saved worksheets, quotas, membership integrations, analytics, or admin settings.
