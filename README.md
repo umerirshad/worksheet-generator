@@ -1,6 +1,6 @@
 # Worksheet Generator
 
-Worksheet Generator creates student Word Scramble worksheets in WordPress. Its separate Word Search interface offers settings validation and a sample puzzle.
+Create Word Scramble and Word Search worksheets in WordPress. Each generator has its own shortcode, settings and responsive student preview.
 
 ## Status
 
@@ -17,7 +17,7 @@ Version `0.1.0` is an unreleased development version.
 2. Activate **Worksheet Generator** from the WordPress Plugins screen.
 3. Add one of the supported shortcodes to a page or compatible shortcode widget.
 
-The plugin does not create pages, roles, database tables, scheduled events, or settings during foundation activation.
+The plugin does not create pages, roles, database tables, scheduled events, or settings on activation.
 
 ## Shortcodes
 
@@ -26,9 +26,26 @@ The plugin does not create pages, roles, database tables, scheduled events, or s
 [worksheet_generator type="word-search"]
 ```
 
-Each shortcode starts with an empty preview. In Word Scramble, enter up to 20 English words or phrases and select **Create Worksheet**, or load the sample. Phrases scramble as one continuous sequence of letters. **Shuffle** keeps the question order and changes each arrangement when another is possible. Title, theme and letter case update the paper immediately. Longer worksheets continue on numbered pages. Refreshing the page clears the worksheet.
+Place each shortcode in a Shortcode block on its own page, or use both on the same page. Each worksheet starts empty and works independently.
 
-Word Search retains its 12 × 12 sample and validates custom settings. In both forms, feedback identifies the original input line and preserves the words for correction.
+### Create a worksheet
+
+Enter one English word or phrase per line and select **Create Worksheet**, or choose **Load sample** to generate a worksheet from example words. Use letters and spaces, with at least two letters per entry. Feedback identifies the original input lines so you can correct duplicates and other errors.
+
+| Generator | Entries | Characters per entry, including spaces |
+| --- | ---: | ---: |
+| Word Scramble | 1–20 | Up to 30 |
+| Word Search | 1–17 | Up to 20 |
+
+**Word Scramble** mixes the letters of each entry, ignoring spaces. Each entry needs at least two distinct letters. Students write their answers on the blank lines. **Shuffle** preserves question order and changes each arrangement when another is possible.
+
+**Word Search** lets you choose 5–20 rows and 5–20 columns independently. Words run right or down, with optional downward diagonals. Phrases appear without spaces in the grid and retain their spaces in the word bank. **Shuffle** generates a fresh puzzle with the same settings. If the words cannot be placed, try a larger grid or fewer words.
+
+### Customize the preview
+
+Choose Orbit, Botanical or Plain, switch between uppercase and lowercase, or edit the title (up to 48 characters). These changes preserve the puzzle. Editing entries or grid settings clears an incompatible worksheet. **Reset** restores the initial settings.
+
+Long worksheets continue on numbered pages. The Word Search grid stays together. The word bank keeps your entry order and shows its heading on each page that contains entries. On narrow screens, scroll sideways within a wide grid to see every column.
 
 ## Extension hooks
 
@@ -39,4 +56,4 @@ Extensions should validate their definitions, avoid executing translation calls 
 
 ## Current limitations
 
-The plugin does not yet generate custom Word Search grids or provide answer-key previews, printing, PDF downloads, saved worksheets, quotas, membership integrations, analytics, or admin settings.
+Worksheets are temporary. Refreshing or leaving the page clears the current worksheet. Printing, worksheet PDF downloads, answer key PDF downloads and answer key previews are unavailable. The plugin does not provide saved worksheets, quotas, membership integrations, analytics or an admin settings page.

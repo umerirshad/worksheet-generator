@@ -19,6 +19,9 @@ use WorksheetGenerator\Domain\Layout\LayoutModel;
 use WorksheetGenerator\Domain\Result\WorksheetResult;
 use WorksheetGenerator\GeneratorRegistry;
 use WorksheetGenerator\Preview\PreviewFixture;
+use WorksheetGenerator\Domain\Generator\GeneratorCapabilities;
+use WorksheetGenerator\Generators\WordSearch\WordSearchGenerator;
+use WorksheetGenerator\Generators\WordSearch\WordSearchPlacer;
 
 define( 'ABSPATH', __DIR__ );
 function __( $text, $domain = null ) { return $text; }
@@ -28,6 +31,7 @@ function trailingslashit( $value ) { return rtrim( $value, '/\\' ) . '/'; }
 function apply_filters( $name, $allowed ) {
 	return 'wsg_generator_access_policy' === $name && isset( $GLOBALS['wsg_test_policy_override'] ) ? $GLOBALS['wsg_test_policy_override'] : $allowed;
 }
+function wp_get_environment_type() { return 'production'; }
 function rest_ensure_response( $value ) { return $value; }
 
 $base = dirname( __DIR__ );
@@ -39,13 +43,35 @@ $registry->register_defaults();
 $policy     = new AuthorizationPolicy( $registry );
 $normalizer = new WorksheetInputNormalizer( $registry );
 
+/** Generate only the verified public projection, with repeatable draws for DOM tests. */
+function wsg_browser_search( $registry, $normalizer, $words, $config, $seed = 42 ) {
+	$draw = static function ( $min, $max ) use ( &$seed ) {
+		$seed = ( 1664525 * $seed + 1013904223 ) & 0xffffffff;
+		return $min + ( ( $seed >> 8 ) % ( $max - $min + 1 ) );
+	};
+	$generator = new WordSearchGenerator( new GeneratorCapabilities( $registry->get( 'word-search' ) ), new WordSearchPlacer( $draw ) );
+	$input = $normalizer->normalize( array(
+		'generator_id'     => 'word-search',
+		'source_lines'     => $words,
+		'generator_config' => $config,
+	) );
+	check( $input->is_valid(), 'Valid Search fixture input' );
+	$result = ( new GeneratorExecutionService() )->execute( $generator, new WorksheetInput( $input->get_data() ) )->to_public_array();
+	$result['message'] = sprintf( 1 === count( $words ) ? 'Word Search created with %d word.' : 'Word Search created with %d words.', count( $words ) );
+	check( array_keys( $result ) === array( 'generator_id', 'schema_version', 'item_count', 'layout', 'message' ) &&
+		array_keys( $result['layout'] ) === array( 'type', 'height', 'width', 'grid', 'word_bank' ) &&
+		$result['layout']['word_bank'] === $words, 'Only public Search fixture fields' );
+	return $result;
+}
+
 if ( in_array( '--browser-fixture', $argv, true ) ) {
 	define( 'WSG_URL', '/' );
 	define( 'WSG_VERSION', 'test' );
 	function wp_style_is() { return true; }
 	function wp_script_is() { return true; }
-	function wp_enqueue_style() {}
-	function wp_enqueue_script() {}
+	$wsg_enqueued = array();
+	function wp_enqueue_style( $handle ) { $GLOBALS['wsg_enqueued']['style'][] = $handle; }
+	function wp_enqueue_script( $handle ) { $GLOBALS['wsg_enqueued']['script'][] = $handle; }
 	function shortcode_atts( $defaults, $args ) { return array_merge( $defaults, $args ); }
 	function wp_generate_uuid4() { return bin2hex( random_bytes( 16 ) ); }
 	function rest_url( $route ) { return '/' . $route; }
@@ -66,6 +92,8 @@ if ( in_array( '--browser-fixture', $argv, true ) ) {
 		check( str_contains( $html, '<form method="post"' ) && preg_match( '/<button type="submit"[^>]* disabled>/', $html ), 'Safe pre-init form' );
 		echo $html;
 	}
+	$expected_handles = array_fill( 0, 3, 'wsg-frontend' );
+	check( array( 'style' => $expected_handles, 'script' => $expected_handles ) === $wsg_enqueued, 'Extension and both shortcodes request the shared assets' );
 	echo '<template id="late-widget">', $shortcode->render( array( 'type' => 'word-scramble' ) ), '</template>';
 	$generator = new \WorksheetGenerator\Generators\WordScramble\WordScrambleGenerator( new \WorksheetGenerator\Domain\Generator\GeneratorCapabilities( $registry->get( 'word-scramble' ) ) );
 	$service = new GeneratorExecutionService();
@@ -89,11 +117,44 @@ if ( in_array( '--browser-fixture', $argv, true ) ) {
 			$data['previous_student_tokens'] = array_column( $result['layout']['rows'], 'scrambled' );
 		}
 	}
-	echo '<script>window.wsgCases=', json_encode( $cases ), ';</script><script>', file_get_contents( $base . '/assets/js/frontend.js' ), '</script>';
-	if ( in_array( '--visual', $argv, true ) ) {
-		echo '<script>window.fetch=async()=>({ok:true,json:async()=>window.wsgCases.sample.create});document.querySelector("[data-wsg-sample]").click();</script>';
+	$sample = PreviewFixture::for_generator( 'word-search' );
+	$config = $sample['config'];
+	$search = array();
+	foreach ( array( 'sample' => $sample['words'], 'shuffle' => $sample['words'], 'custom' => array( 'Custom' ), 'retry' => array( 'Orange' ) ) as $name => $words ) {
+		$search[ $name ] = wsg_browser_search( $registry, $normalizer, $words, $config, 'shuffle' === $name ? 81 : 42 );
+	}
+	$config['diagonals'] = true;
+	$search['phrase'] = wsg_browser_search( $registry, $normalizer, array( 'Ice Cream', 'Meteor' ), $config );
+	foreach ( array( '5x5', '8x8', '10x10', '12x12', '15x15', '17x17', '20x20', '5x20', '20x5', '10x15', '15x10' ) as $size ) {
+		list( $config['rows'], $config['columns'] ) = array_map( 'intval', explode( 'x', $size ) );
+		$search[ $size ] = wsg_browser_search( $registry, $normalizer, array( 'Moon', 'Star' ), $config );
+	}
+	$ordinary = explode( ' ', 'Maple River Stone Tulip Cloud Sky Pear Daisy Garden Forest Mountain Dawn Glow Lime Gold Leaf Mint' );
+	$long = explode( '|', 'International Travel|Quiet Observatory|Silver Constellation|White Dwarf|Moon|Outer Space|Orbit|Celestial Navigation|Solar Eclipse|Meteor Shower|Starlight|Oxygen|Planetary Science|Interstellar Flight|Lunar Module|Milky Way|Space Exploration' );
+	foreach ( array(
+		'one'   => array( 5, array( 'Moon' ) ),
+		'three' => array( 8, array( 'Ill', 'Owl', 'Quiz' ) ),
+		'ten'   => array( 10, array_slice( $ordinary, 0, 10 ) ),
+		'full'  => array( 20, $ordinary ),
+		'long'  => array( 20, $long ),
+	) as $name => list( $size, $words ) ) {
+		$search[ $name ] = wsg_browser_search( $registry, $normalizer, $words, array(
+			'rows' => $size, 'columns' => $size, 'diagonals' => true,
+		) );
+	}
+	echo '<template id="late-search">', $shortcode->render( array( 'type' => 'word-search' ) ), '</template>';
+	echo '<script>window.wsgCases=', json_encode( $cases ), ';window.wsgSearchCases=', json_encode( $search ), ';</script>';
+	$frontend = file_get_contents( $base . '/assets/js/frontend.js' );
+	if ( in_array( '--screenshots', $argv, true ) ) {
+		echo '<script>', $frontend, '</script>';
+	} elseif ( in_array( '--visual', $argv, true ) ) {
+		echo '<script>', $frontend, '</script><script>window.fetch=async()=>({ok:true,json:async()=>window.wsgCases.sample.create});document.querySelector("[data-wsg-sample]").click();</script>';
 	} else {
-		echo '<script>', file_get_contents( __DIR__ . '/phase4-browser-test.js' ), '</script><script>', file_get_contents( __DIR__ . '/phase3-browser-test.js' ), '</script>';
+		echo '<script>', file_get_contents( __DIR__ . '/browser-harness.js' ), '</script>';
+		echo '<script>if (window !== window.top) {', $frontend, '}</script>';
+		foreach ( array( 3, 4, 5 ) as $phase ) {
+			echo '<script>', file_get_contents( __DIR__ . "/phase$phase-browser-test.js" ), '</script>';
+		}
 	}
 	echo '</body></html>';
 	exit;
@@ -201,6 +262,14 @@ check( $controller->permission_callback( $request ), 'Isolated permission callba
 $response = $controller->validate( $request );
 check( true === $response['valid'] && 2 === $response['normalized_count'] && array( 'valid', 'generator_id', 'input_fingerprint', 'normalized_count', 'message' ) === array_keys( $response ), 'Public response allowlist' );
 
+$GLOBALS['wsg_test_policy_override'] = false;
+check( 403 === $controller->validate( $request )->data['status'], 'Validation respects a veto after permission' );
+unset( $GLOBALS['wsg_test_policy_override'] );
+$changed = new class {
+	public function get_json_params() { return array( 'generator_id' => 'word-search' ); }
+	public function get_body() { return '{"generator_id":"unknown"}'; }
+};
+check( false === $controller->permission_callback( $changed ), 'Permission uses the consumed validation body' );
 check( 'Your worksheet settings are valid.' === $response['message'], 'Public success copy' );
 class WP_Error {
 	public function __construct( public $code, public $message, public $data ) {}
@@ -239,6 +308,18 @@ foreach ( array( 'word-search', 'word-scramble' ) as $id ) {
 	check( 1 === count( $exact ) && 'duplicate_entry' === $exact[0]['code'] && 4 === $exact[0]['line'] && 1 === $exact[0]['duplicate_of'], 'Exact blank-line duplicate case' );
 }
 $blocks = array( 'worksheet_blocks' => array( array( 'text' => 'Student instructions' ) ) );
+$text = 'Student instructions';
+$linked = new LayoutModel( array( 'worksheet_blocks' => array( array( 'text' => &$text ) ) ) );
+$text = array( 'private-marker' );
+check( $linked->to_array() === $blocks, 'Legacy text is detached from caller references' );
+$token = 'BA';
+$slug = 'word-scramble';
+$linked = new WorksheetResult(
+	array( 'generator_id' => &$slug, 'schema_version' => 1 ),
+	new LayoutModel( array( 'type' => 'word-scramble', 'rows' => array( array( 'number' => 1, 'scrambled' => &$token ) ) ) )
+);
+$token = $slug = array( 'private-marker' );
+check( 'word-scramble' === $linked->to_public_array()['generator_id'] && 'BA' === $linked->to_public_array()['layout']['rows'][0]['scrambled'], 'Scramble projection owns scalar values' );
 $layout = new LayoutModel( $blocks );
 check( $blocks === $layout->to_array(), 'Ordered layout round trip' );
 foreach ( array(
@@ -255,14 +336,15 @@ foreach ( array(
 	}
 }
 $private = array( 'nested' => array( 'answers' => 'private-marker' ) );
-$data = $normalizer->normalize( array( 'generator_id' => 'word-search', 'source_lines' => array( 'Pear' ) ) )->get_data();
+$registry->register( 'contract-example', array( 'label' => 'Example', 'message' => 'Example' ) );
+$data = $normalizer->normalize( array( 'generator_id' => 'contract-example', 'source_lines' => array( 'Pear' ) ) )->get_data();
 $result  = new WorksheetResult( $data + $private, $layout, $private );
 check( $private === $result->get_internal_data() && false === strpos( json_encode( $result->to_public_array() ), 'private-marker' ), 'Internal data exclusion' );
 
 $generator = new class implements GeneratorInterface {
 	public $result;
 	public $calls = array();
-	public function get_slug() { return 'word-search'; }
+	public function get_slug() { return 'contract-example'; }
 	public function get_capabilities() { return array(); }
 	public function validate( WorksheetInput $input ) { $this->calls[] = 'validate'; }
 	public function generate( WorksheetInput $input ) { $this->calls[] = 'generate'; return $this->result; }
@@ -282,12 +364,17 @@ try {
 $scramble = PreviewFixture::for_generator( 'word-scramble' );
 check( 6 === count( $scramble['words'] ) && ! isset( $scramble['scrambled'] ), 'Scramble sample supplies input only' );
 $search = PreviewFixture::for_generator( 'word-search' );
-check( count( $search['grid'] ) === $search['config']['rows'], 'Search row count' );
-foreach ( $search['grid'] as $row ) {
+check( ! isset( $search['grid'] ) && 6 === count( $search['words'] ), 'Search sample supplies input only' );
+$grid = wsg_browser_search( $registry, $normalizer, $search['words'], $search['config'] )['layout']['grid'];
+check( count( $grid ) === $search['config']['rows'], 'Search row count' );
+foreach ( $grid as $row ) {
 	check( $search['config']['columns'] === strlen( $row ), 'Search column count' );
 }
+$lines = $grid;
+foreach ( range( 0, 11 ) as $column ) {
+	$lines[] = implode( '', array_column( array_map( 'str_split', $grid ), $column ) );
+}
 foreach ( $search['words'] as $word ) {
-	// Reviewed sample uses horizontal placements only.
-	check( (bool) array_filter( $search['grid'], static fn( $row ) => str_contains( $row, strtoupper( $word ) ) ), 'Search word presence ' . $word );
+	check( (bool) array_filter( $lines, static fn( $line ) => str_contains( $line, strtoupper( $word ) ) ), 'Search word presence ' . $word );
 }
 echo "Phase 3 contracts and both six-word sample fixtures passed.\n";

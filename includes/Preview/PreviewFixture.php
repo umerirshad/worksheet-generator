@@ -1,6 +1,6 @@
 <?php
 /**
- * Reviewed sample inputs and the fixed Word Search example grid.
+ * Reviewed sample inputs for generation.
  *
  * @package WorksheetGenerator
  */
@@ -19,15 +19,11 @@ final class PreviewFixture {
 		);
 
 		if ( 'word-search' === $generator_id ) {
-			$sample['grid'] = array(
-				'QPLANETUXYKL', 'KSZVJBCHFDWO', 'DAXQROCKETJV',
-				'XJVOFHKWBQZA', 'BZORBITXQJKA', 'CYKWJXFVQLHB',
-				'QWDXCOMETJXZ', 'LXAVCQZKJYFH', 'BGALAXYHQXJK',
-				'QVXJLKHWYBZC', 'JXWZQMETEORL', 'ZVYQWJXKBLHF',
-			);
-			$sample['config'] = array(
-				'rows'      => count( $sample['grid'] ),
-				'columns'   => strlen( $sample['grid'][0] ),
+			$sample['theme_id']  = 'orbit';
+			$sample['case_mode'] = 'upper';
+			$sample['config']    = array(
+				'rows'      => 12,
+				'columns'   => 12,
 				'diagonals' => false,
 			);
 		}

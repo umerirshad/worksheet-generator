@@ -9,6 +9,7 @@ use WorksheetGenerator\Domain\Input\WorksheetInput;
 use WorksheetGenerator\Domain\Input\WorksheetInputNormalizer;
 use WorksheetGenerator\Domain\Validation\ValidationError;
 use WorksheetGenerator\GeneratorRegistry;
+use WorksheetGenerator\Generators\WordSearch\PlacementFailure;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -35,7 +36,10 @@ final class GenerationController {
 	}
 
 	public function permission_callback( $request ) {
-		$payload = WorksheetRequest::decode( $request );
+		return $this->authorize( WorksheetRequest::decode( $request ) );
+	}
+
+	private function authorize( $payload ) {
 		if ( $payload instanceof \WP_Error ) {
 			return $payload;
 		}
@@ -75,10 +79,15 @@ final class GenerationController {
 	public function generate( $request ) {
 		try {
 			$payload = WorksheetRequest::decode( $request );
-			if ( $payload instanceof \WP_Error ) {
-				return $payload;
+			// Authorize the exact body used below, including for direct callback invocation.
+			$permission = $this->authorize( $payload );
+			if ( true !== $permission ) {
+				return $permission;
 			}
-			$has_hints = is_array( $payload ) && array_key_exists( 'previous_student_tokens', $payload );
+			$has_hints = array_key_exists( 'previous_student_tokens', $payload );
+			if ( $has_hints && 'word-scramble' !== $payload['generator_id'] ) {
+				return $this->invalid( array( ( new ValidationError( 'unsupported_previous_tokens', 'previous_student_tokens', __( 'Remove previous word arrangements for Word Search.', 'worksheet-generator' ) ) )->to_array() ) );
+			}
 			$hints     = $payload['previous_student_tokens'] ?? null;
 			unset( $payload['previous_student_tokens'] );
 			$result = $this->normalizer->normalize( $payload );
@@ -99,11 +108,28 @@ final class GenerationController {
 			$worksheet = $this->execution->execute( $module, new WorksheetInput( $data ) );
 			$public    = $worksheet->to_public_array();
 			$count     = $public['item_count'];
-			/* translators: %d: number of questions on the worksheet. */
-			$public['message'] = sprintf( _n( 'Worksheet created with %d question.', 'Worksheet created with %d questions.', $count, 'worksheet-generator' ), $count );
+			if ( 'word-search' === $data['generator_id'] ) {
+				/* translators: %d: number of words or phrases in the word bank. */
+				$format = _n( 'Word Search created with %d word.', 'Word Search created with %d words.', $count, 'worksheet-generator' );
+			} else {
+				/* translators: %d: number of questions on the worksheet. */
+				$format = _n( 'Worksheet created with %d question.', 'Worksheet created with %d questions.', $count, 'worksheet-generator' );
+			}
+			$public['message'] = sprintf( $format, $count );
 			return new \WP_REST_Response( $public, 200, array( 'Cache-Control' => 'private, no-store' ) );
+		} catch ( PlacementFailure $failure ) {
+			switch ( $failure->getMessage() ) {
+				case PlacementFailure::NO_FIT:
+					return new \WP_Error( 'wsg_search_no_fit', __( 'The selected grid is too small for these words. Increase the grid size or reduce your word list.', 'worksheet-generator' ), array( 'status' => 422 ) );
+				case PlacementFailure::EXHAUSTED:
+					return new \WP_Error( 'wsg_search_budget_exhausted', __( "We couldn't fit all your words this time. Try again or increase the grid size.", 'worksheet-generator' ), array( 'status' => 422 ) );
+				case PlacementFailure::INVALID_INPUT:
+				case PlacementFailure::WORD_TOO_LONG:
+					return $this->invalid( array( ( new ValidationError( $failure->getMessage(), 'source_lines', __( 'Check the word list and selected grid dimensions.', 'worksheet-generator' ) ) )->to_array() ) );
+			}
 		} catch ( \Throwable $failure ) {
-			return new \WP_Error( 'wsg_generation_failed', __( "We couldn't create your worksheet. Please try again.", 'worksheet-generator' ), array( 'status' => 500 ) );
+			// Keep internal exceptions outside the REST response.
 		}
+		return new \WP_Error( 'wsg_generation_failed', __( "We couldn't create your worksheet. Please try again.", 'worksheet-generator' ), array( 'status' => 500 ) );
 	}
 }

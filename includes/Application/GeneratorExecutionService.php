@@ -10,6 +10,7 @@ namespace WorksheetGenerator\Application;
 use WorksheetGenerator\Domain\Generator\GeneratorInterface;
 use WorksheetGenerator\Domain\Input\WorksheetInput;
 use WorksheetGenerator\Domain\Result\WorksheetResult;
+use WorksheetGenerator\Generators\WordSearch\WordSearchGenerator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -35,6 +36,9 @@ final class GeneratorExecutionService {
 		$public = $result->to_public_array();
 		if ( $public['generator_id'] !== $data['generator_id'] ) {
 			throw new \UnexpectedValueException( 'Generator identity mismatch.' );
+		}
+		if ( 'word-search' === $data['generator_id'] ) {
+			WordSearchGenerator::verify( $result, $input );
 		}
 		if ( 'word-scramble' === $data['generator_id'] ) {
 			$rows = $public['layout']['rows'] ?? array();

@@ -37,7 +37,7 @@ final class AuthorizationPolicy {
 		$allowed = is_string( $action ) && in_array( $action, $this->public_actions, true ) && $this->registry->has( $generator_id );
 
 		if ( 'generate_worksheet' === $action ) {
-			$allowed = 'word-scramble' === $generator_id && null !== $this->registry->module( $generator_id );
+			$allowed = in_array( $generator_id, array( 'word-scramble', 'word-search' ), true ) && null !== $this->registry->module( $generator_id );
 		}
 
 		if ( ! $allowed ) {
