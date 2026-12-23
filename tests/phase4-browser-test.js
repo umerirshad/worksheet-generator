@@ -41,6 +41,8 @@ async function testScramble(root, requests, check, tick) {
     edit('title', 'x'.repeat(49));
     submit();
     const pendingTitle = latest();
+    edit('title', 'pending ' + 'x'.repeat(49));
+    check(fields.title.hasAttribute('aria-invalid') && get('[data-wsg-title]').textContent.length <= 48, 'Pending invalid title stays off paper');
     const callsBeforeTitleEdit = requests.length;
     edit('title', 'Corrected title');
     pendingTitle.resolve({ ok: false, json: async () => ({ data: { errors: [{ field: 'title', message: 'Title too long.' }] } }) });
@@ -78,6 +80,18 @@ async function testScramble(root, requests, check, tick) {
     latest().reject(new Error('offline'));
     await tick();
     check(!shuffle.disabled && previous.join() === tokens().join() && get('[data-wsg-error]').textContent, 'Offline shuffle preserves result');
+    for (const malformed of [
+        {...cases.custom.shuffle, message: {}},
+        {...cases.custom.shuffle, answers: []},
+        {...cases.custom.shuffle, layout: {type:'word-scramble', rows:cases.custom.shuffle.layout.rows.map(
+            (row, i) => i === 1 ? {...row, scrambled:'XYZ'} : row)}}
+    ]) {
+        shuffle.click();
+        respond(latest(), malformed);
+        await tick();
+        check(!shuffle.disabled && previous.join() === tokens().join() &&
+            get('[data-wsg-error]').textContent === root.dataset.wsgUnavailable, 'Malformed Scramble preserves all rows');
+    }
     shuffle.click();
     respond(latest(), cases.custom.shuffle);
     await tick();
@@ -168,7 +182,9 @@ async function testScramble(root, requests, check, tick) {
     for (const theme of ['plain', 'botanical', 'orbit']) {
         edit('theme_id', theme);
         edit('case_mode', theme === 'botanical' ? 'lower' : 'upper');
-        edit('title', 'Advanced English Vocabulary Practice '.repeat(3));
+        edit('title', 'Advanced English Vocabulary Practice');
+        // Explicit layout stress beyond the normal input contract.
+        get('[data-wsg-title]').textContent = 'Advanced English Vocabulary Practice '.repeat(3);
         await settled();
         checkPaper(stable);
     }

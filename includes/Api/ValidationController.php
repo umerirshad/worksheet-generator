@@ -55,15 +55,23 @@ final class ValidationController {
 
 	public function permission_callback( $request ) {
 		// Authorize the generator in the JSON body consumed by validate().
-		$json         = $request->get_json_params();
-		$generator_id = is_array( $json ) ? ( $json['generator_id'] ?? null ) : null;
-		return $this->authorization->allows( 'validate_input', $generator_id );
+		$json = WorksheetRequest::decode( $request );
+		if ( $json instanceof \WP_Error ) {
+			return $json;
+		}
+		$generator_id = $json['generator_id'] ?? null;
+		return $generator_id === ( $request->get_json_params()['generator_id'] ?? null )
+			&& $this->authorization->allows( 'validate_input', $generator_id );
 	}
 
 	public function validate( $request ) {
 		$input = WorksheetRequest::decode( $request );
 		if ( $input instanceof \WP_Error ) {
 			return $input;
+		}
+		// Recheck the body consumed here in case it changed after permission dispatch.
+		if ( ! $this->authorization->allows( 'validate_input', $input['generator_id'] ?? null ) ) {
+			return new \WP_Error( 'wsg_validation_unavailable', __( 'Validation is unavailable for this worksheet.', 'worksheet-generator' ), array( 'status' => 403 ) );
 		}
 		$result = $this->normalizer->normalize( $input );
 		if ( ! $result->is_valid() ) {

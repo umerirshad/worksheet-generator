@@ -67,6 +67,7 @@ final class GeneratorRegistry {
 					return __( 'Create a vocabulary grid from a list of words and phrases.', 'worksheet-generator' );
 				},
 				'grid'             => true,
+				'min_distinct'     => 1,
 				'max_entries'      => 17,
 				'max_entry_length' => 20,
 				'options'          => array( 'columns', 'rows', 'diagonals' ),

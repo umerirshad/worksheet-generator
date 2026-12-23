@@ -74,6 +74,8 @@ final class Plugin {
 		$this->registry->register_defaults();
 		$capabilities = new Domain\Generator\GeneratorCapabilities( $this->registry->get( 'word-scramble' ) );
 		$this->registry->bind_module( new Generators\WordScramble\WordScrambleGenerator( $capabilities ) );
+		$search_capabilities = new Domain\Generator\GeneratorCapabilities( $this->registry->get( 'word-search' ) );
+		$this->registry->bind_module( new Generators\WordSearch\WordSearchGenerator( $search_capabilities ) );
 		$this->registry->register_hooks();
 		$generation = new Api\GenerationController( $normalizer, $this->authorization, $this->registry, new Application\GeneratorExecutionService() );
 		$generation->register_hooks();
