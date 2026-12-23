@@ -7,6 +7,8 @@
 
 namespace WorksheetGenerator\Preview;
 
+use WorksheetGenerator\Domain\Theme\ThemeCatalog;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -19,7 +21,7 @@ final class PreviewFixture {
 		);
 
 		if ( 'word-search' === $generator_id ) {
-			$sample['theme_id']  = 'orbit';
+			$sample['theme_id']  = ThemeCatalog::DEFAULT_ID;
 			$sample['case_mode'] = 'upper';
 			$sample['config']    = array(
 				'rows'      => 12,

@@ -54,6 +54,29 @@ Long worksheets continue on numbered pages. The Word Search grid stays together.
 
 Extensions should validate their definitions, avoid executing translation calls during plugin load, and avoid returning HTML from display callbacks.
 
+### Worksheet footer branding
+
+Use `wsg_worksheet_branding` in a site plugin to change the footer on both worksheets. The filter runs once per authorized built-in shortcode render. It receives the defaults and the generator ID (`word-search` or `word-scramble`). All continuation pages reuse that footer.
+
+```php
+add_filter(
+	'wsg_worksheet_branding',
+	static function ( $branding, $generator_id ) {
+		$branding['text']  = 'Cedar Grove School';
+		$branding['color'] = 'forest';
+		return $branding;
+	},
+	10,
+	2
+);
+```
+
+For a generator-specific accent, replace the color assignment with `$branding['color'] = 'word-search' === $generator_id ? 'navy' : 'ink';`.
+
+- `text` defaults to the translated **Worksheet Studio**. Supply 1–32 Unicode code points after trimming and collapsing space separators. The raw UTF-8 limit is 128 bytes. Combining marks count separately. Angle brackets, control and formatting characters, line breaks and URL markers (`//`, `www.`, `http:`, `https:`, `data:`, `javascript:`) trigger fallback anywhere in the text.
+- `color` accepts `default` (original gray), `navy`, `forest` or `ink`. Only the branding text changes color.
+- Missing or invalid fields use their individual defaults. Returning a non-array or including unknown keys restores both defaults. Branding is set on the server and requires no changes to the shortcodes or generation requests.
+
 ## Current limitations
 
 Worksheets are temporary. Refreshing or leaving the page clears the current worksheet. Printing, worksheet PDF downloads, answer key PDF downloads and answer key previews are unavailable. The plugin does not provide saved worksheets, quotas, membership integrations, analytics or an admin settings page.

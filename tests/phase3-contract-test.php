@@ -28,7 +28,10 @@ function __( $text, $domain = null ) { return $text; }
 function sanitize_key( $key ) { return strtolower( preg_replace( '/[^a-z0-9_-]/', '', (string) $key ) ); }
 function wp_json_encode( $value ) { return json_encode( $value ); }
 function trailingslashit( $value ) { return rtrim( $value, '/\\' ) . '/'; }
-function apply_filters( $name, $allowed ) {
+function apply_filters( $name, $allowed, $generator_id = null ) {
+	if ( 'wsg_worksheet_branding' === $name && isset( $GLOBALS['wsg_test_branding'] ) ) {
+		return $GLOBALS['wsg_test_branding']( $allowed, $generator_id );
+	}
 	return 'wsg_generator_access_policy' === $name && isset( $GLOBALS['wsg_test_policy_override'] ) ? $GLOBALS['wsg_test_policy_override'] : $allowed;
 }
 function wp_get_environment_type() { return 'production'; }
@@ -64,7 +67,7 @@ function wsg_browser_search( $registry, $normalizer, $words, $config, $seed = 42
 	return $result;
 }
 
-if ( in_array( '--browser-fixture', $argv, true ) ) {
+if ( in_array( '--browser-fixture', $argv, true ) || defined( 'WSG_TEST_BRANDING' ) ) {
 	define( 'WSG_URL', '/' );
 	define( 'WSG_VERSION', 'test' );
 	function wp_style_is() { return true; }
@@ -83,6 +86,9 @@ if ( in_array( '--browser-fixture', $argv, true ) ) {
 	function esc_html_e( $value, $domain ) { echo esc_html( $value ); }
 
 	$shortcode = new \WorksheetGenerator\ShortcodeController( $registry, $policy, new \WorksheetGenerator\Assets() );
+	if ( defined( 'WSG_TEST_BRANDING' ) ) {
+		return;
+	}
 	$registry->register( 'extension-test', array( 'label' => 'Example & extension', 'message' => static fn() => '<b>Plain text</b>' ) );
 	$placeholder = $shortcode->render( array( 'type' => 'extension-test' ) );
 	check( str_contains( $placeholder, 'Example &amp; extension' ) && str_contains( $placeholder, '&lt;b&gt;Plain text&lt;/b&gt;' ) && ! str_contains( $placeholder, '<form' ), 'Extension placeholder compatibility' );
@@ -95,6 +101,14 @@ if ( in_array( '--browser-fixture', $argv, true ) ) {
 	$expected_handles = array_fill( 0, 3, 'wsg-frontend' );
 	check( array( 'style' => $expected_handles, 'script' => $expected_handles ) === $wsg_enqueued, 'Extension and both shortcodes request the shared assets' );
 	echo '<template id="late-widget">', $shortcode->render( array( 'type' => 'word-scramble' ) ), '</template>';
+	foreach ( array( 'short' => 'Lab', 'medium' => str_repeat( 'M', 20 ), 'maximum' => str_repeat( 'W', 32 ), 'unicode' => str_repeat( 'É', 32 ) ) as $key => $text ) {
+		$color = array( 'short' => 'navy', 'medium' => 'ink', 'maximum' => 'forest', 'unicode' => 'default' )[ $key ];
+		$GLOBALS['wsg_test_branding'] = static fn() => array( 'text' => $text, 'color' => $color );
+		foreach ( array( 'word-scramble', 'word-search' ) as $slug ) {
+			echo '<template id="brand-', $key, '-', $slug, '">', $shortcode->render( array( 'type' => $slug ) ), '</template>';
+		}
+	}
+	unset( $GLOBALS['wsg_test_branding'] );
 	$generator = new \WorksheetGenerator\Generators\WordScramble\WordScrambleGenerator( new \WorksheetGenerator\Domain\Generator\GeneratorCapabilities( $registry->get( 'word-scramble' ) ) );
 	$service = new GeneratorExecutionService();
 	$cases = array();

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Customize worksheet footer text and choose a predefined text color for both generators with the `wsg_worksheet_branding` filter.
+- Keep branding consistent across theme changes and continuation sheets, with improved control contrast and footer wrapping at enlarged text sizes.
 - Generate Word Search puzzles from custom words and phrases or a six-word sample. Choose rows and columns independently from 5 to 20, enable diagonals and shuffle with the same settings.
 - Read the grid and ordered word bank on responsive, numbered sheets. Wide grids support keyboard scrolling, and longer banks continue on additional sheets.
 - Generate and shuffle Word Scramble worksheets with blank answer lines, extra writing space for longer entries and continuous numbering.

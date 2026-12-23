@@ -105,10 +105,11 @@
             } : {};
         }
 
+        const themes = Array.from(fields.theme_id.options, option => option.value);
         function syncPaper() {
-            const theme = fields.theme_id.value;
+            const theme = themes.includes(fields.theme_id.value) ? fields.theme_id.value : themes[0];
             const mode = fields.case_mode.value;
-            ['orbit', 'botanical', 'plain'].forEach(id => {
+            themes.forEach(id => {
                 paper.classList.toggle('wsg-generator__paper--theme-' + id, id === theme);
             });
             ['upper', 'lower'].forEach(id => {
@@ -557,17 +558,24 @@
                     panel.getBoundingClientRect().height + inset + 16 <= document.documentElement.clientHeight);
             }
             let lastWidth = paper.getBoundingClientRect().width;
+            // Text enlargement can change a wrapped footer without resizing the paper.
+            const footer = paper.querySelector('.wsg-paper__footer');
+            let lastFooterHeight = footer.offsetHeight;
             const narrowColumns = window.matchMedia('(max-width: 480px)');
             let wasNarrow = narrowColumns.matches;
             function checkPaperSize(fontChanged = false) {
                 const width = paper.getBoundingClientRect().width;
-                if (fontChanged || width !== lastWidth || wasNarrow !== narrowColumns.matches) {
+                const footerHeight = footer.offsetHeight;
+                if (fontChanged || width !== lastWidth || footerHeight !== lastFooterHeight || wasNarrow !== narrowColumns.matches) {
+                    lastFooterHeight = footerHeight;
                     lastWidth = width;
                     wasNarrow = narrowColumns.matches;
                     schedulePagination();
                 }
             }
-            new ResizeObserver(() => checkPaperSize()).observe(paper);
+            const sizeObserver = new ResizeObserver(() => checkPaperSize());
+            sizeObserver.observe(paper);
+            sizeObserver.observe(footer);
             new ResizeObserver(checkPanelFit).observe(panel);
             if (search) {
                 const observer = new ResizeObserver(() => schedulePagination());

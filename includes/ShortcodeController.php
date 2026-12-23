@@ -7,6 +7,7 @@
 
 namespace WorksheetGenerator;
 
+use WorksheetGenerator\Domain\Theme\ThemeCatalog;
 use WorksheetGenerator\Preview\PreviewFixture;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -58,6 +59,7 @@ final class ShortcodeController {
 		$scramble = 'word-scramble' === $type;
 		$search   = 'word-search' === $type;
 		$fixture  = PreviewFixture::for_generator( $type );
+		$branding = WorksheetBranding::resolve( $type );
 		ob_start();
 		?>
 		<section id="<?php echo esc_attr( $id ); ?>" class="wsg-generator wsg-generator--<?php echo esc_attr( $type ); ?>" data-wsg-generator="<?php echo esc_attr( $type ); ?>" data-wsg-endpoint="<?php echo esc_url( rest_url( 'worksheet-generator/v1/generate' ) ); ?>"
@@ -87,7 +89,11 @@ final class ShortcodeController {
 						<div class="wsg-generator__row"><label for="<?php echo esc_attr( $id ); ?>-words"><?php esc_html_e( 'Words', 'worksheet-generator' ); ?></label><small data-wsg-count data-wsg-max="<?php echo (int) $definition['max_entries']; ?>">0 / <?php echo esc_html( $definition['max_entries'] ); ?></small></div>
 						<textarea id="<?php echo esc_attr( $id ); ?>-words" name="words" rows="7" placeholder="<?php esc_attr_e( 'One word or phrase per line', 'worksheet-generator' ); ?>" aria-describedby="<?php echo esc_attr( $id ); ?>-help"></textarea>
 						<div class="wsg-generator__row"><small id="<?php echo esc_attr( $id ); ?>-help"><?php esc_html_e( 'Use one word or phrase per line.', 'worksheet-generator' ); ?></small><button type="button" class="wsg-generator__link" data-wsg-sample><?php esc_html_e( 'Load sample', 'worksheet-generator' ); ?></button></div>
-						<div class="wsg-generator__row wsg-generator__row--fields"><div><label for="<?php echo esc_attr( $id ); ?>-case"><?php esc_html_e( 'Letter case', 'worksheet-generator' ); ?></label><select id="<?php echo esc_attr( $id ); ?>-case" name="case_mode"><option value="upper"><?php esc_html_e( 'Uppercase', 'worksheet-generator' ); ?></option><option value="lower"><?php esc_html_e( 'Lowercase', 'worksheet-generator' ); ?></option></select></div><div><label for="<?php echo esc_attr( $id ); ?>-theme"><?php esc_html_e( 'Theme', 'worksheet-generator' ); ?></label><select id="<?php echo esc_attr( $id ); ?>-theme" name="theme_id"><option value="orbit"><?php esc_html_e( 'Orbit', 'worksheet-generator' ); ?></option><option value="botanical"><?php esc_html_e( 'Botanical', 'worksheet-generator' ); ?></option><option value="plain"><?php esc_html_e( 'Plain', 'worksheet-generator' ); ?></option></select></div></div>
+						<div class="wsg-generator__row wsg-generator__row--fields"><div><label for="<?php echo esc_attr( $id ); ?>-case"><?php esc_html_e( 'Letter case', 'worksheet-generator' ); ?></label><select id="<?php echo esc_attr( $id ); ?>-case" name="case_mode"><option value="upper"><?php esc_html_e( 'Uppercase', 'worksheet-generator' ); ?></option><option value="lower"><?php esc_html_e( 'Lowercase', 'worksheet-generator' ); ?></option></select></div><div><label for="<?php echo esc_attr( $id ); ?>-theme"><?php esc_html_e( 'Theme', 'worksheet-generator' ); ?></label><select id="<?php echo esc_attr( $id ); ?>-theme" name="theme_id">
+							<?php foreach ( ThemeCatalog::options() as $theme_id => $label ) : ?>
+								<option value="<?php echo esc_attr( $theme_id ); ?>"><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select></div></div>
 						<?php if ( $search ) : ?>
 						<div class="wsg-generator__row wsg-generator__row--fields"><div><label for="<?php echo esc_attr( $id ); ?>-columns"><?php esc_html_e( 'Columns', 'worksheet-generator' ); ?></label><input id="<?php echo esc_attr( $id ); ?>-columns" name="columns" type="number" min="<?php echo (int) GeneratorRegistry::GRID_MIN; ?>" max="<?php echo (int) GeneratorRegistry::GRID_MAX; ?>" value="<?php echo (int) GeneratorRegistry::GRID_DEFAULT; ?>"></div><div><label for="<?php echo esc_attr( $id ); ?>-rows"><?php esc_html_e( 'Rows', 'worksheet-generator' ); ?></label><input id="<?php echo esc_attr( $id ); ?>-rows" name="rows" type="number" min="<?php echo (int) GeneratorRegistry::GRID_MIN; ?>" max="<?php echo (int) GeneratorRegistry::GRID_MAX; ?>" value="<?php echo (int) GeneratorRegistry::GRID_DEFAULT; ?>"></div></div><label class="wsg-generator__check"><input name="diagonals" type="checkbox" checked> <?php esc_html_e( 'Include diagonals', 'worksheet-generator' ); ?></label>
 						<?php endif; ?>
@@ -95,7 +101,7 @@ final class ShortcodeController {
 					</form>
 				</aside>
 				<section class="wsg-generator__preview" aria-label="<?php esc_attr_e( 'Worksheet preview', 'worksheet-generator' ); ?>"><div class="wsg-generator__row wsg-generator__preview-top"><h3><?php esc_html_e( 'Worksheet preview', 'worksheet-generator' ); ?></h3><div><button type="button" class="wsg-generator__secondary" data-wsg-action="shuffle" disabled><?php esc_html_e( 'Shuffle', 'worksheet-generator' ); ?></button> <button type="button" class="wsg-generator__secondary" data-wsg-action="print" disabled><?php esc_html_e( 'Print worksheet', 'worksheet-generator' ); ?></button></div></div><div class="wsg-generator__downloads"><button type="button" class="wsg-generator__secondary" disabled data-wsg-action="worksheet-pdf"><?php esc_html_e( 'Download Worksheet PDF', 'worksheet-generator' ); ?></button><button type="button" class="wsg-generator__secondary" disabled data-wsg-action="answer-key-pdf"><?php esc_html_e( 'Download Answer Key PDF', 'worksheet-generator' ); ?></button></div><p class="wsg-generator__notice" data-wsg-status role="status"></p>
-					<div class="wsg-generator__desk"><div class="wsg-generator__paper wsg-generator__paper--<?php echo esc_attr( $type ); ?> wsg-generator__paper--theme-orbit" data-wsg-paper data-wsg-paper-size="letter">
+					<div class="wsg-generator__desk"><div class="wsg-generator__paper wsg-generator__paper--<?php echo esc_attr( $type ); ?> wsg-generator__paper--theme-<?php echo esc_attr( ThemeCatalog::DEFAULT_ID ); ?>" data-wsg-paper data-wsg-paper-size="letter">
 						<div class="wsg-paper__meta"><span><?php esc_html_e( 'Name', 'worksheet-generator' ); ?> <i></i></span><span><?php esc_html_e( 'Date', 'worksheet-generator' ); ?> <i></i></span></div>
 						<div class="wsg-paper__banner"><div class="wsg-paper__illustrations"><?php echo $this->render_theme_illustrations(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></div>
 							<strong><?php echo esc_html( 'word-search' === $type ? __( 'Word Search', 'worksheet-generator' ) : __( 'Word Scramble', 'worksheet-generator' ) ); ?></strong>
@@ -111,7 +117,7 @@ final class ShortcodeController {
 						<?php if ( $scramble ) : ?><template data-wsg-fixture>
 							<?php echo $this->render_scramble_template(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 						</template><?php endif; ?>
-						<div class="wsg-paper__footer"><span class="wsg-paper__brand"><?php esc_html_e( 'Worksheet Studio', 'worksheet-generator' ); ?></span> <span><?php esc_html_e( 'Student worksheet', 'worksheet-generator' ); ?></span></div>
+						<div class="wsg-paper__footer"><span class="wsg-paper__brand wsg-paper__brand--<?php echo esc_attr( $branding['color'] ); ?>"><?php echo esc_html( $branding['text'] ); ?></span> <span><?php esc_html_e( 'Student worksheet', 'worksheet-generator' ); ?></span></div>
 					</div></div>
 					<div class="wsg-generator__row wsg-generator__preview-bottom"><small><?php esc_html_e( 'US Letter · Portrait', 'worksheet-generator' ); ?></small><small data-wsg-summary role="status"></small></div></section>
 			</div>
