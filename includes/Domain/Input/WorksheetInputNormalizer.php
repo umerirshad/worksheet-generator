@@ -7,6 +7,7 @@
 
 namespace WorksheetGenerator\Domain\Input;
 
+use WorksheetGenerator\Domain\Theme\ThemeCatalog;
 use WorksheetGenerator\Domain\Validation\ValidationError;
 use WorksheetGenerator\Domain\Validation\ValidationResult;
 use WorksheetGenerator\GeneratorRegistry;
@@ -38,7 +39,7 @@ final class WorksheetInputNormalizer {
 			return $result;
 		}
 
-		$payload += array( 'title' => '', 'case_mode' => 'upper', 'theme_id' => 'orbit', 'generator_config' => array() );
+		$payload += array( 'title' => '', 'case_mode' => 'upper', 'theme_id' => ThemeCatalog::DEFAULT_ID, 'generator_config' => array() );
 		if ( ! is_string( $payload['title'] ) ) {
 			$result->add_error( new ValidationError( 'invalid_title', 'title', __( 'Enter a text title.', 'worksheet-generator' ) ) );
 			return $result;
@@ -54,7 +55,7 @@ final class WorksheetInputNormalizer {
 		}
 
 		$theme_id = $payload['theme_id'];
-		if ( ! in_array( $theme_id, array( 'orbit', 'botanical', 'plain' ), true ) ) {
+		if ( ! ThemeCatalog::supports( $theme_id ) ) {
 			$result->add_error( new ValidationError( 'invalid_theme', 'theme_id', __( 'Select a supported worksheet theme.', 'worksheet-generator' ) ) );
 		}
 

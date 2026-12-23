@@ -100,6 +100,27 @@ foreach ( array( 0, 123 ) as $user ) {
 	check( 200 === $scramble->status && 'word-scramble' === $scramble->data['layout']['type'], 'Production Scramble binding' );
 }
 check( wsg_rest_dispatch( $validate, $base_payload )['valid'], 'Validation route remains available' );
+$GLOBALS['wsg_test_branding'] = static function () {
+	throw new RuntimeException( 'REST must not resolve shortcode branding.' );
+};
+foreach ( array( 'word-search', 'word-scramble' ) as $slug ) {
+	$payload = array( 'generator_id' => $slug, 'source_lines' => array( 'Pear' ) );
+	foreach ( array( $validate, $generate ) as $endpoint ) {
+		foreach ( array( null, array(), 'Orbit', 'space', '../plain' ) as $bad_theme ) {
+			wsg_rest_error( wsg_rest_dispatch( $endpoint, $payload + array( 'theme_id' => $bad_theme ) ), 400, 'wsg_invalid_input', 'invalid_theme' );
+		}
+		wsg_rest_error( wsg_rest_dispatch( $endpoint, $payload + array( 'branding' => 'Other' ) ), 400, 'wsg_invalid_input', 'invalid_payload' );
+	}
+	foreach ( array( 'orbit', 'botanical', 'plain' ) as $theme ) {
+		$request = $payload + array( 'theme_id' => $theme );
+		$validation = wsg_rest_dispatch( $validate, $request );
+		check( $validation['valid'] && ! array_key_exists( 'branding', $validation ), 'Theme validation without branding' );
+		$response = wsg_rest_dispatch( $generate, $request );
+		check( 200 === $response->status && ! array_key_exists( 'branding', $response->data ) &&
+			! array_key_exists( 'branding', $response->data['layout'] ), 'Theme generation without branding' );
+	}
+}
+unset( $GLOBALS['wsg_test_branding'] );
 foreach ( array(
 	array( array( 'AA' ), 5, 5, false ),
 	array( array_slice( $ordinary, 0, 10 ), 12, 12, true ),

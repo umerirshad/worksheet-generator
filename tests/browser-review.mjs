@@ -10,14 +10,27 @@ const scenes = [
     ['10-mobile',320,'full','plain'], ['11-mobile',375,'sample'], ['12-mobile',414,'ten','botanical'],
     ['13-widget',1280,'sample','orbit',375], ['14-placement',1280,'failure'],
     ['15-scramble',1280,'vocabulary'], ['16-multipage',1280,'phrases','botanical'],
-    ['17-tablet',768,'full'], ['18-lowercase',375,'three','plain'], ['19-tablet-tall',768,'20x5']
+    ['17-tablet',768,'full'], ['18-lowercase',375,'three','plain'], ['19-tablet-tall',768,'20x5'],
+    ['20-custom',1280,'ten','botanical',null,'short'],
+    ['21-search-max',375,'long','plain',null,'maximum'],
+    ['22-scramble-max',1280,'phrases','orbit',320,'maximum'],
+    ['23-unicode',480,'phrases','botanical',null,'unicode'],
+    ['24-medium',320,'long','orbit',null,'medium']
 ];
 
-async function prepare([name, width, key, theme = 'orbit', widget]) {
+async function prepare([name, width, key, theme = 'orbit', widget, brand]) {
     const scramble = ['vocabulary','phrases'].includes(key);
     const roots = document.querySelectorAll('[data-wsg-generator]');
     roots[scramble ? 1 : 0].remove();
-    const root = roots[scramble ? 0 : 1];
+    let root = roots[scramble ? 0 : 1];
+    if (brand) {
+        const template = document.getElementById('brand-' + brand + '-' + root.dataset.wsgGenerator);
+        const clone = template.content.firstElementChild.cloneNode(true);
+        root.replaceWith(clone);
+        root = clone;
+        window.elementorFrontend = {hooks:{addAction: (key, init) => init([document.body])}};
+        window.dispatchEvent(new Event('elementor/frontend/init'));
+    }
     if (widget) { root.style.width = widget + 'px'; }
     const form = root.querySelector('form');
     const fields = form.elements;
@@ -48,7 +61,14 @@ async function prepare([name, width, key, theme = 'orbit', widget]) {
     if (result && !failure && !paper.querySelector(scramble ? 'ol li' : 'td')) { throw Error(name + ' missing result'); }
     const box = node => node && [node.getBoundingClientRect().width,node.getBoundingClientRect().height];
     const bank = root.querySelector('.wsg-paper__bank');
-    return {name, width, height:Math.ceil(root.getBoundingClientRect().bottom + 24), paper:box(paper),
+    const footers = [...root.querySelectorAll('.wsg-paper__footer')].map(footer => {
+        const sheet = footer.closest('.wsg-generator__paper');
+        const last = [...sheet.querySelectorAll('li,.wsg-paper__viewport')].filter(el => el.offsetHeight).at(-1);
+        return {brand:footer.firstElementChild.textContent, height:box(footer)[1],
+            bottom:sheet.getBoundingClientRect().bottom - footer.getBoundingClientRect().bottom,
+            clearance:last && footer.getBoundingClientRect().top - last.getBoundingClientRect().bottom};
+    });
+    return {name, width, footers, height:Math.ceil(root.getBoundingClientRect().bottom + 24), paper:box(paper),
         cell:box(cell), font:cell && getComputedStyle(cell).fontSize, grid:box(paper.querySelector('table')),
         bankFont:bank && getComputedStyle(bank).fontSize, pages:[...root.querySelectorAll('.wsg-generator__paper')].map(page =>
             page.querySelectorAll('.wsg-paper__bank li').length), overflow:document.documentElement.scrollWidth-width};

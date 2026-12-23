@@ -281,4 +281,134 @@ async function testShared(roots, requests, check, tick) {
     send(requests.at(-1), true, window.wsgCases.sample.create);
     await tick();
     check(clone.querySelectorAll('ol li').length === 6, 'Late Scramble result');
+    await testBranding(ready, requests, check, send, tick);
+}
+
+// These templates are real PHP shortcode renders using the branding filter.
+async function testBranding(ready, requests, check, send, tick) {
+    const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const colors = {short:'rgb(35, 75, 139)', medium:'rgb(37, 37, 37)', maximum:'rgb(18, 99, 83)', unicode:'rgb(84, 100, 109)'};
+    const labels = {short:'Lab', medium:'M'.repeat(20), maximum:'W'.repeat(32), unicode:'É'.repeat(32)};
+    const rect = el => el.getBoundingClientRect();
+    for (const slug of ['word-search', 'word-scramble']) {
+        const search = slug === 'word-search';
+        for (const [key, text] of Object.entries(labels)) {
+            const host = document.createElement('div');
+            const root = document.querySelector('#brand-' + key + '-' + slug).content.firstElementChild.cloneNode(true);
+            const get = selector => root.querySelector(selector);
+            host.append(root);
+            document.body.append(host);
+            ready([host]);
+            ready([host]);
+            const fields = get('form').elements;
+            const edit = (name, value) => {
+                fields[name].value = value;
+                fields[name].dispatchEvent(new Event('input',{bubbles:true}));
+            };
+            const assertSheets = generated => {
+                const sheets = [...root.querySelectorAll('.wsg-generator__paper')];
+                check(sheets.length > 0 && (generated || sheets.length === 1), 'Expected visible branded sheets');
+                sheets.forEach((sheet, i) => {
+                    const footer = sheet.querySelector('.wsg-paper__footer');
+                    check(footer?.offsetHeight && sheet.offsetWidth && sheet.querySelectorAll('.wsg-paper__brand').length === 1,
+                        'One rendered footer brand per sheet');
+                    const brand = footer.firstElementChild;
+                    const parts = [...footer.children];
+                    const where = [slug,key,i,generated,innerWidth,document.documentElement.style.fontSize].join(' ');
+                    check(brand.offsetWidth && brand.offsetHeight && getComputedStyle(brand).visibility === 'visible' &&
+                        brand.textContent === text && getComputedStyle(brand).color === colors[key] &&
+                        getComputedStyle(footer.lastElementChild).color === 'rgb(84, 100, 109)', 'Brand ' + where);
+                    check(parts.length === (generated ? 3 : 2) && (!generated ||
+                        (parts[1].textContent === 'Page ' + (i+1) + ' of ' + sheets.length &&
+                        Math.abs(rect(parts[1]).left + rect(parts[1]).right - rect(sheet).left - rect(sheet).right) < 2)), 'Numbering ' + where);
+                    check(rect(footer).bottom <= rect(sheet).bottom + 1 && footer.scrollWidth <= footer.clientWidth + 1 &&
+                        parts.every((part,j) => part.scrollWidth <= part.clientWidth+1 && (!j || rect(parts[j-1]).right <= rect(part).left+1)),
+                        'Brand containment ' + where + ' ' + (rect(footer).bottom-rect(sheet).bottom));
+                    for (const item of sheet.querySelectorAll('li, .wsg-paper__viewport, .wsg-paper__bank-title')) {
+                        if (item.offsetHeight) { check(rect(item).bottom <= rect(footer).top+1, 'Footer clearance ' + where); }
+                    }
+                    if (generated && search) {
+                        const bank = sheet.querySelector('.wsg-paper__bank');
+                        check(bank && (!bank.children.length || bank.offsetHeight), 'Bank present and populated rows visible');
+                        const populated = bank.children.length > 0;
+                        check([...sheet.querySelectorAll('.wsg-paper__bank-title')].filter(el => el.offsetHeight).length === Number(populated),
+                            'Heading per populated sheet ' + where);
+                    }
+                });
+                check(document.documentElement.scrollWidth <= innerWidth+1, 'Brand document width');
+            };
+            const act = async (button, data) => {
+                const count = requests.length;
+                button.click();
+                edit('theme_id','botanical');
+                check(requests.length === count+1 && !('branding' in requests.at(-1).body), 'One pending generation without branding');
+                send(requests.at(-1), true, data);
+                await tick();
+                await settle();
+                check(get('[data-wsg-paper]').classList.contains('wsg-generator__paper--theme-botanical'), 'Pending theme retained');
+                assertSheets(true);
+            };
+            assertSheets(false);
+            if (key === 'maximum') {
+                for (const button of root.querySelectorAll('[data-wsg-sample]')) {
+                    await act(button, search ? window.wsgSearchCases.sample : window.wsgCases.sample.create);
+                    await act(get('[data-wsg-action="shuffle"]'), search ? window.wsgSearchCases.shuffle : window.wsgCases.sample.shuffle);
+                    get('[data-wsg-reset]').click();
+                    assertSheets(false);
+                }
+            }
+            const result = search ? window.wsgSearchCases.long : window.wsgCases.phrases.create;
+            const words = search ? result.layout.word_bank : window.wsgCases.phrases.words;
+            if (search) {
+                fields.rows.value = fields.columns.value = '20';
+                fields.diagonals.checked = true;
+            }
+            edit('words',words.join('\n'));
+            await act(get('[type=submit]'), result);
+            const content = () => [...root.querySelectorAll('td,.wsg-paper__bank li,ol li strong')].map(el => el.textContent);
+            const original = content();
+            check(original.length === (search ? 417 : 20), 'Full branded worksheet');
+            const count = requests.length;
+            fields.theme_id.focus();
+            for (const id of ['orbit','plain','botanical','orbit']) {
+                edit('theme_id',id);
+                await settle();
+                assertSheets(true);
+                check(document.activeElement === fields.theme_id && fields.words.value === words.join('\n') &&
+                    JSON.stringify(content()) === JSON.stringify(original), 'Theme preserves focus, input and exact result');
+                for (const page of root.querySelectorAll('.wsg-generator__paper')) {
+                    const art = [...page.querySelectorAll('[data-wsg-theme]')].filter(el => el.offsetWidth);
+                    check(page.classList.contains('wsg-generator__paper--theme-'+id) && art.length === (id === 'plain' ? 0 : 1) &&
+                        art.every(el => el.dataset.wsgTheme === id && el.querySelector('svg[aria-hidden=true][focusable=false]')), 'Decorative theme ' + id);
+                }
+            }
+            if (key === 'maximum') {
+                host.style.maxWidth = '320px';
+                get('.wsg-paper__footer span:last-child').textContent = 'Student worksheet with a longer translated label';
+                edit('case_mode','lower');
+                for (const paperSize of ['letter','a4']) {
+                    get('[data-wsg-paper]').dataset.wsgPaperSize = paperSize;
+                    edit('title','Revised title ' + paperSize);
+                    for (const size of ['125%','200%']) {
+                        document.documentElement.style.fontSize = size;
+                        window.dispatchEvent(new Event('resize'));
+                        await settle();
+                        assertSheets(true);
+                        const continuation = get('[data-wsg-extra-page]');
+                        check(continuation && continuation.dataset.wsgPaperSize === paperSize, 'Narrow branded continuation');
+                        await settle();
+                        check(continuation === get('[data-wsg-extra-page]') && JSON.stringify(content()) === JSON.stringify(original),
+                            'Stable branded pagination and unchanged student content');
+                    }
+                }
+                get('[data-wsg-paper]').dataset.wsgPaperSize = 'letter';
+                get('[data-wsg-reset]').click();
+                await settle();
+                assertSheets(false);
+                document.documentElement.style.fontSize = '';
+            }
+            check(requests.length === count, 'No generation on presentation changes');
+            host.remove();
+        }
+    }
 }
