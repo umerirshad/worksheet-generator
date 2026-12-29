@@ -45,6 +45,9 @@ function wsg_test_assert( $condition, $label ) {
 	echo "PASS: {$label}\n";
 }
 function add_action() {}
+function add_filter() {}
+function wp_next_scheduled( $hook ) { return false; }
+function wp_schedule_event( $timestamp, $recurrence, $hook ) { return true; }
 function trailingslashit( $path ) { return rtrim( $path, '/\\' ) . '/'; }
 function deactivate_plugins() {}
 function plugin_basename( $file ) { return basename( $file ); }

@@ -83,6 +83,7 @@ final class Plugin {
 		$this->shortcode->register_hooks();
 		$this->validation->register_hooks();
 		( new Infrastructure\ExportSchemaUpgradeController() )->register_hooks();
+		( new Infrastructure\ExportCleanup() )->register_hooks();
 
 		$this->initialized = true;
 	}

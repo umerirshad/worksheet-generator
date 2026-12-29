@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class Activator {
 	/**
-	 * Validate compatibility without creating data.
+	 * Validate compatibility, prepare storage, and schedule snapshot cleanup.
 	 *
 	 * @return void
 	 */
@@ -36,5 +36,6 @@ final class Activator {
 		if ( $network_wide && is_multisite() ) {
 			update_site_option( Infrastructure\ExportSchemaUpgradeController::NETWORK_PENDING_OPTION, 1 );
 		}
+		Infrastructure\ExportCleanup::schedule();
 	}
 }

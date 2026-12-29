@@ -30,6 +30,8 @@ function _n( $one, $many, $count, $domain ) {
 }
 function add_action( $name, $callback ) { $GLOBALS['wsg_test_hooks'][ $name ][] = $callback; }
 function add_filter( $name, $callback, $priority, $args ) {}
+function wp_next_scheduled( $hook ) { return false; }
+function wp_schedule_event( $timestamp, $recurrence, $hook ) { return true; }
 function add_shortcode( $name, $callback ) {}
 function register_rest_route( $namespace, $route, $args ) {
 	check( 'worksheet-generator/v1' === $namespace && 'POST' === $args['methods'], 'Established POST routes' );
