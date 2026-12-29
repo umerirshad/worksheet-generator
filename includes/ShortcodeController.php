@@ -7,6 +7,7 @@
 
 namespace WorksheetGenerator;
 
+use WorksheetGenerator\Domain\Input\EnglishText;
 use WorksheetGenerator\Domain\Theme\ThemeCatalog;
 use WorksheetGenerator\Preview\PreviewFixture;
 
@@ -64,6 +65,8 @@ final class ShortcodeController {
 		?>
 		<section id="<?php echo esc_attr( $id ); ?>" class="wsg-generator wsg-generator--<?php echo esc_attr( $type ); ?>" data-wsg-generator="<?php echo esc_attr( $type ); ?>" data-wsg-endpoint="<?php echo esc_url( rest_url( 'worksheet-generator/v1/generate' ) ); ?>"
 			data-wsg-input="<?php echo esc_attr( wp_json_encode( $fixture ) ); ?>"
+			data-wsg-title-punctuation="<?php echo esc_attr( EnglishText::PUNCTUATION ); ?>"
+			data-wsg-title-unsupported="<?php esc_attr_e( 'Use English letters, numbers, spaces and supported punctuation only.', 'worksheet-generator' ); ?>"
 			data-wsg-title-limit="<?php esc_attr_e( 'Use a worksheet title of 48 characters or fewer.', 'worksheet-generator' ); ?>"
 			data-wsg-creating="<?php esc_attr_e( 'Creating worksheet…', 'worksheet-generator' ); ?>"
 			data-wsg-shuffling="<?php esc_attr_e( 'Shuffling…', 'worksheet-generator' ); ?>"
@@ -85,7 +88,8 @@ final class ShortcodeController {
 					<div class="wsg-generator__row"><h3><?php esc_html_e( 'Worksheet settings', 'worksheet-generator' ); ?></h3><button type="button" class="wsg-generator__link" data-wsg-reset><?php esc_html_e( 'Reset', 'worksheet-generator' ); ?></button></div>
 					<form method="post" data-wsg-form novalidate>
 						<label for="<?php echo esc_attr( $id ); ?>-title-input"><?php esc_html_e( 'Worksheet title', 'worksheet-generator' ); ?></label>
-						<input id="<?php echo esc_attr( $id ); ?>-title-input" name="title" type="text" placeholder="<?php esc_attr_e( 'Add a title', 'worksheet-generator' ); ?>">
+						<textarea id="<?php echo esc_attr( $id ); ?>-title-input" name="title" rows="1" aria-describedby="<?php echo esc_attr( $id ); ?>-title-help" placeholder="<?php esc_attr_e( 'Add a title', 'worksheet-generator' ); ?>"></textarea>
+						<small id="<?php echo esc_attr( $id ); ?>-title-help"><?php esc_html_e( 'Supported punctuation', 'worksheet-generator' ); ?> <?php echo esc_html( implode( ' ', str_split( EnglishText::PUNCTUATION ) ) ); ?></small>
 						<div class="wsg-generator__row"><label for="<?php echo esc_attr( $id ); ?>-words"><?php esc_html_e( 'Words', 'worksheet-generator' ); ?></label><small data-wsg-count data-wsg-max="<?php echo (int) $definition['max_entries']; ?>">0 / <?php echo esc_html( $definition['max_entries'] ); ?></small></div>
 						<textarea id="<?php echo esc_attr( $id ); ?>-words" name="words" rows="7" placeholder="<?php esc_attr_e( 'One word or phrase per line', 'worksheet-generator' ); ?>" aria-describedby="<?php echo esc_attr( $id ); ?>-help"></textarea>
 						<div class="wsg-generator__row"><small id="<?php echo esc_attr( $id ); ?>-help"><?php esc_html_e( 'Use one word or phrase per line.', 'worksheet-generator' ); ?></small><button type="button" class="wsg-generator__link" data-wsg-sample><?php esc_html_e( 'Load sample', 'worksheet-generator' ); ?></button></div>
@@ -117,7 +121,7 @@ final class ShortcodeController {
 						<?php if ( $scramble ) : ?><template data-wsg-fixture>
 							<?php echo $this->render_scramble_template(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 						</template><?php endif; ?>
-						<div class="wsg-paper__footer"><span class="wsg-paper__brand wsg-paper__brand--<?php echo esc_attr( $branding['color'] ); ?>"><?php echo esc_html( $branding['text'] ); ?></span> <span><?php esc_html_e( 'Student worksheet', 'worksheet-generator' ); ?></span></div>
+						<div class="wsg-paper__footer"><span class="wsg-paper__brand wsg-paper__brand--<?php echo esc_attr( $branding['color'] ); ?>"><?php /* Preserve literal entity-like text such as &amp; in this text node. */ echo htmlspecialchars( $branding['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ); ?></span> <span><?php esc_html_e( 'Student worksheet', 'worksheet-generator' ); ?></span></div>
 					</div></div>
 					<div class="wsg-generator__row wsg-generator__preview-bottom"><small><?php esc_html_e( 'US Letter · Portrait', 'worksheet-generator' ); ?></small><small data-wsg-summary role="status"></small></div></section>
 			</div>

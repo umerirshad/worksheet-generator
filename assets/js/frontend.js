@@ -115,16 +115,27 @@
             ['upper', 'lower'].forEach(id => {
                 paper.classList.toggle('wsg-generator__paper--case-' + id, id === mode);
             });
-            // Match the server's Unicode code-point limit after whitespace
-            // normalization. Leave an invalid draft editable, off the paper.
+            // Preserve the last compatible heading while the raw draft is invalid.
             const heading = paper.querySelector('[data-wsg-title]');
-            const draft = title.value.replace(/\p{White_Space}+/gu, ' ').replace(/^ | $/g, '');
-            if (/^.{49}/su.test(draft)) {
-                if (!title.dataset.wsgErrorId) {
-                    showErrors([{field: 'title', message: root.dataset.wsgTitleLimit}], '', false);
+            const raw = title.value;
+            const punctuation = root.dataset.wsgTitlePunctuation;
+            let unsupported = false;
+            for (const character of raw) {
+                if (!/[A-Za-z0-9 ]/.test(character) && !punctuation.includes(character)) {
+                    unsupported = true;
+                    break;
                 }
-            } else if (heading.textContent !== draft) {
-                heading.textContent = draft;
+            }
+            const draft = unsupported ? '' : raw.trim().replace(/ +/g, ' ');
+            const message = unsupported ? root.dataset.wsgTitleUnsupported :
+                draft.length > 48 ? root.dataset.wsgTitleLimit : '';
+            if (message) {
+                if (!title.dataset.wsgErrorId || title.nextElementSibling.querySelector('li')?.textContent !== message) {
+                    showErrors([{field: 'title', message}], '', false);
+                }
+            } else {
+                clearFieldError(title);
+                if (heading.textContent !== draft) { heading.textContent = draft; }
             }
             count.textContent = displayLines().length + ' / ' + count.dataset.wsgMax;
         }
@@ -445,7 +456,10 @@
             shuffle.textContent = shuffleLabel;
             shuffle.disabled = scramble ? !rows.length : !searchResult;
             form.removeAttribute('aria-busy');
-            form.querySelectorAll('[data-wsg-error-id]').forEach(clearFieldError);
+            // The editable title can outlive a request, including widget removal.
+            form.querySelectorAll('[data-wsg-error-id]').forEach(field => {
+                if (field !== title) { clearFieldError(field); }
+            });
             error.textContent = '';
             status.textContent = '';
         }
@@ -502,8 +516,9 @@
             }
             if (event.type === 'input') { editedValues.set(field, value); }
             if (['title', 'theme_id', 'case_mode'].includes(field.name)) {
-                clearFieldError(field);
+                if (field !== title) { clearFieldError(field); }
                 syncPaper();
+                if (field === title && title.dataset.wsgErrorId) { return; }
                 schedulePagination();
                 return;
             }

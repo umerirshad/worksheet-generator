@@ -43,8 +43,10 @@ foreach ( array( 'word-scramble', 'word-search' ) as $slug ) {
 		$html = $shortcode->render( $args );
 		check( $calls === $i && str_contains( $html, 'wsg-paper__brand--navy">Arts &amp; &quot;Science&quot;</span>' ), 'One escaped label per render' );
 	}
+	$GLOBALS['wsg_test_branding'] = static fn() => array( 'text' => 'A &amp; B' );
+	check( str_contains( $shortcode->render( $args ), '>A &amp;amp; B</span>' ), 'Preserve literal entity spelling' );
 	// Valid text and color survive independently, including by-reference filter returns.
-	foreach ( array( 'A', 'ABC Learning Academy', 'Arts & Crafts — K–5!', 'علم کی دنیا', str_repeat( 'W', 32 ) ) as $label ) {
+	foreach ( array( 'A', 'ABC Learning Academy', "John's School", 'ABC School & College', 'Grade 5 - Room 2', 'English Academy (USA)', 'A+ Learning', "Teacher's Corner", 'School #12', "-'\".,:;!?&()/#+", str_repeat( 'W', 32 ) ) as $label ) {
 		$text  = $label;
 		$color = 'forest';
 		$GLOBALS['wsg_test_branding'] = static function () use ( &$text, &$color ) {
@@ -65,15 +67,15 @@ foreach ( array( 'word-scramble', 'word-search' ) as $slug ) {
 		$GLOBALS['wsg_test_branding'] = static fn() => $invalid;
 		check( $defaults === WorksheetBranding::resolve( $slug ), 'Malformed filter' );
 	}
-	foreach ( array( array(), new stdClass(), false, '', '   ', "\xff", "a\tb", "a\u{202e}b", '<svg>', '<script>alert(1)</script>', 'https://example.org', str_repeat( 'É', 33 ), str_repeat( 'x', 129 ) ) as $text ) {
+	foreach ( array( array(), new stdClass(), false, '', '   ', "\xff", "a\tb", "a\u{202e}b", '<svg>', '<script>alert(1)</script>', 'https://example.org', "A\0", 'Arts & Crafts — K–5!', 'علم کی دنیا', 'ABC تعلیمی ادارہ', 'عربي', '“school”', "X\u{00a0}Y", "a\u{200b}", "a\n", 'www.school', 'data:text', 'javascript:test', 'https:test', 'x//y', str_repeat( '🌱', 32 ), str_repeat( 'É', 33 ), str_repeat( 'x', 129 ) ) as $text ) {
 		$GLOBALS['wsg_test_branding'] = static fn() => array( 'text' => $text );
 		check( $defaults === WorksheetBranding::resolve( $slug ), 'Unsafe label' );
 	}
 	foreach ( array( 'forest', 'ink', 'red', 'navy;display:none', array(), new stdClass() ) as $color ) {
-		$text = str_repeat( '🌱', 32 );
+		$text = str_repeat( 'W', 32 );
 		$GLOBALS['wsg_test_branding'] = static fn() => array( 'text' => $text, 'color' => $color );
 		$expected = in_array( $color, array( 'forest', 'ink' ), true ) ? $color : 'default';
-		check( array( 'text' => $text, 'color' => $expected ) === WorksheetBranding::resolve( $slug ), 'Multibyte limit and color policy' );
+		check( array( 'text' => $text, 'color' => $expected ) === WorksheetBranding::resolve( $slug ), 'ASCII limit and color policy' );
 	}
 	unset( $GLOBALS['wsg_test_branding'] );
 	check( $defaults === WorksheetBranding::resolve( $slug ), 'Filter removal restores both defaults' );

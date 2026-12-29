@@ -117,9 +117,18 @@ async function testShared(roots, requests, check, tick) {
             input.value = value;
             input.dispatchEvent(new Event('input', {bubbles:true}));
         };
-        const limit = '🌙'.repeat(46) + ' A';
+        const literal = "A &amp; B -'\".,:;!?&()/#+";
+        change(literal);
+        check(heading.textContent === literal && !heading.children.length, 'Literal punctuation and entities');
+        for (const bad of ['🌙'.repeat(46) + ' A', 'A اردو', 'é', '“x”', 'a\nb', '\t', '\u00a0', '\u200b', '\u202e', '<b>', '@']) {
+            change(bad);
+            check(input.value === bad && input.getAttribute('aria-invalid') === 'true' &&
+                input.nextElementSibling.textContent.includes(root.dataset.wsgTitleUnsupported) &&
+                heading.textContent === literal, 'Unsupported draft remains editable');
+        }
+        const limit = 'W'.repeat(46) + ' A';
         change('  ' + limit.replace(' ', '    ') + ' ');
-        check(heading.textContent === limit && !input.hasAttribute('aria-invalid'), '48 normalized code points');
+        check(heading.textContent === limit && !input.hasAttribute('aria-invalid'), '48 normalized ASCII characters');
         change(limit + 'B');
         check(heading.textContent === limit && input.value.endsWith('B') && input.getAttribute('aria-invalid') === 'true' &&
             input.getAttribute('aria-describedby').includes(input.dataset.wsgErrorId), 'Invalid draft stays off paper');
@@ -288,7 +297,7 @@ async function testShared(roots, requests, check, tick) {
 async function testBranding(ready, requests, check, send, tick) {
     const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const colors = {short:'rgb(35, 75, 139)', medium:'rgb(37, 37, 37)', maximum:'rgb(18, 99, 83)', unicode:'rgb(84, 100, 109)'};
-    const labels = {short:'Lab', medium:'M'.repeat(20), maximum:'W'.repeat(32), unicode:'É'.repeat(32)};
+    const labels = {short:'Lab', medium:'M'.repeat(20), maximum:'W'.repeat(32), unicode:'Worksheet Studio'};
     const rect = el => el.getBoundingClientRect();
     for (const slug of ['word-search', 'word-scramble']) {
         const search = slug === 'word-search';

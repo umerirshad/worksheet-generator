@@ -45,6 +45,14 @@ Enter one English word or phrase per line and select **Create Worksheet**, or ch
 
 Choose Orbit, Botanical or Plain, switch between uppercase and lowercase, or edit the title (up to 48 characters). These changes preserve the puzzle. Editing entries or grid settings clears an incompatible worksheet. **Reset** restores the initial settings.
 
+Worksheet content is English-only for V1.0. The optional title and footer accept ASCII letters, digits, ordinary spaces and the following punctuation
+
+~~~text
+- ' " . , : ; ! ? & ( ) / # +
+~~~
+
+Leading and trailing spaces are trimmed and repeated spaces count as one. Tabs, line breaks, accented letters, smart quotes and other unsupported characters produce a title error. The preview keeps the last valid heading while you correct the draft. Interface translations remain available through WordPress.
+
 Long worksheets continue on numbered pages. The Word Search grid stays together. The word bank keeps your entry order and shows its heading on each page that contains entries. On narrow screens, scroll sideways within a wide grid to see every column.
 
 ## Extension hooks
@@ -73,7 +81,7 @@ add_filter(
 
 For a generator-specific accent, replace the color assignment with `$branding['color'] = 'word-search' === $generator_id ? 'navy' : 'ink';`.
 
-- `text` defaults to the translated **Worksheet Studio**. Supply 1–32 Unicode code points after trimming and collapsing space separators. The raw UTF-8 limit is 128 bytes. Combining marks count separately. Angle brackets, control and formatting characters, line breaks and URL markers (`//`, `www.`, `http:`, `https:`, `data:`, `javascript:`) trigger fallback anywhere in the text.
+- `text` defaults to **Worksheet Studio**. Supply 1–32 characters using the title rules above, with at most 128 raw bytes. URL markers (`//`, `www.`, `http:`, `https:`, `data:`, `javascript:`) anywhere in the label trigger fallback.
 - `color` accepts `default` (original gray), `navy`, `forest` or `ink`. Only the branding text changes color.
 - Missing or invalid fields use their individual defaults. Returning a non-array or including unknown keys restores both defaults. Branding is set on the server and requires no changes to the shortcodes or generation requests.
 

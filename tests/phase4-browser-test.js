@@ -77,6 +77,11 @@ async function testScramble(root, requests, check, tick) {
     check(get('[data-wsg-title]').textContent === 'Custom title' && getComputedStyle(get('li strong')).textTransform === 'lowercase', 'Latest presentation');
     shuffle.click();
     check(latest().body.previous_student_tokens.join() === previous.join(), 'Shuffle hints');
+    const shuffleCalls = requests.length;
+    edit('title', '<b>');
+    check(fields.title.hasAttribute('aria-invalid') && get('[data-wsg-title]').textContent === 'Custom title' &&
+        tokens().join() === previous.join() && requests.length === shuffleCalls, 'Invalid title during Shuffle');
+    edit('title', 'Custom title');
     latest().reject(new Error('offline'));
     await tick();
     check(!shuffle.disabled && previous.join() === tokens().join() && get('[data-wsg-error]').textContent, 'Offline shuffle preserves result');

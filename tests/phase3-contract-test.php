@@ -185,7 +185,7 @@ foreach ( array( 'word-search' => array( 17, 20 ), 'word-scramble' => array( 20,
 	for ( $i = 0; $i < $max; ++$i ) {
 		$lines[] = str_repeat( 'z', $length - 1 ) . chr( 65 + $i );
 	}
-	$input = array( 'generator_id' => $id, 'source_lines' => $lines, 'title' => str_repeat( 'é', 48 ) );
+	$input = array( 'generator_id' => $id, 'source_lines' => $lines, 'title' => str_repeat( 'A', 48 ) );
 	if ( 'word-search' === $id ) {
 		$input['generator_config'] = array( 'rows' => 20, 'columns' => 5 );
 	}
@@ -199,6 +199,8 @@ foreach ( array( 'word-search' => array( 17, 20 ), 'word-scramble' => array( 20,
 		array( 'source_lines' => array( 'key' => 'Apple' ) ),
 		array( 'title' => str_repeat( 'a', 49 ) ),
 		array( 'title' => array() ),
+		array( 'title' => str_repeat( 'é', 48 ) ),
+		array( 'title' => "\xff" ),
 		array( 'generator_id' => 'unknown' ),
 		array( 'generator_config' => array( 'other' => 1 ) ),
 		array( 'generator_config' => 'wrong' ),

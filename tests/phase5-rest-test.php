@@ -106,6 +106,19 @@ $GLOBALS['wsg_test_branding'] = static function () {
 foreach ( array( 'word-search', 'word-scramble' ) as $slug ) {
 	$payload = array( 'generator_id' => $slug, 'source_lines' => array( 'Pear' ) );
 	foreach ( array( $validate, $generate ) as $endpoint ) {
+		foreach ( array( 'English Vocabulary Practice', 'Grade 5 - English Vocabulary', "John's English Worksheet", 'Science & Technology', 'English Practice (Level 2)', 'Chapter 3: Animals', 'Unit 1 / Week 2', 'Reading, Writing & Grammar', 'Find the Words!', "What's Missing?", 'Lesson #10', 'English + Science', 'The "Space" Worksheet', "-'\".,:;!?&()/#+", '', '   ', str_repeat( 'A', 48 ) ) as $title ) {
+			$response = wsg_rest_dispatch( $endpoint, $payload + compact( 'title' ) );
+			check( $endpoint === $validate ? $response['valid'] : 200 === $response->status, 'English title' );
+		}
+		foreach ( array( 'تعلیمی ادارہ', 'ABC اردو', 'عربي', 'café', '🌙', '“words”', "a\u{00a0}b", "\u{2003}", '<', '>', '<svg>', "\u{202e}", "\u{200b}", "\t", "a\nb", "\0", "\x01", chr( 96 ), '@', '_' ) as $title ) {
+			$response = wsg_rest_dispatch( $endpoint, $payload + compact( 'title' ) );
+			wsg_rest_error( $response, 400, 'wsg_invalid_input', 'title_unsupported_characters' );
+			check( 'title' === $response->data['errors'][0]['field'], 'Title field' );
+		}
+		wsg_rest_error( wsg_rest_dispatch( $endpoint, $payload + array( 'title' => str_repeat( 'A', 49 ) ) ), 400, 'wsg_invalid_input', 'title_too_long' );
+		$mixed = wsg_rest_dispatch( $endpoint, array( 'generator_id' => $slug, 'title' => 'é', 'source_lines' => array( 'A2' ) ) );
+		wsg_rest_error( $mixed, 400, 'wsg_invalid_input', 'title_unsupported_characters' );
+		wsg_rest_error( $mixed, 400, 'wsg_invalid_input', 'unsupported_characters' );
 		foreach ( array( null, array(), 'Orbit', 'space', '../plain' ) as $bad_theme ) {
 			wsg_rest_error( wsg_rest_dispatch( $endpoint, $payload + array( 'theme_id' => $bad_theme ) ), 400, 'wsg_invalid_input', 'invalid_theme' );
 		}

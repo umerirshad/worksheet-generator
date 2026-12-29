@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Restrict worksheet titles and footer branding to English ASCII letters, digits, spaces and supported punctuation. Previously accepted Unicode branding now falls back to Worksheet Studio. WordPress interface translations remain supported.
+- Keep the last valid preview title and show accessible feedback for unsupported characters, including pasted line breaks. Both REST routes return `title_unsupported_characters` for these drafts.
+
 ### Added
 
 - Customize worksheet footer text and choose a predefined text color for both generators with the `wsg_worksheet_branding` filter.
