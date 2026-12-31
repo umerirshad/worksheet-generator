@@ -7,6 +7,8 @@
 
 namespace WorksheetGenerator;
 
+use WorksheetGenerator\Domain\Input\EnglishText;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -21,7 +23,7 @@ final class WorksheetBranding {
 	 */
 	public static function resolve( string $generator_id ): array {
 		$defaults = array(
-			'text'  => __( 'Worksheet Studio', 'worksheet-generator' ),
+			'text'  => self::label( __( 'Chicken Scratch', 'worksheet-generator' ) ) ?? 'Chicken Scratch',
 			'color' => 'default',
 		);
 
@@ -44,14 +46,17 @@ final class WorksheetBranding {
 		);
 	}
 
-	/** Bound work before validating UTF-8 and counting Unicode code points. */
+	/** Keep the preliminary byte cap and branding-only URL restrictions. */
 	private static function label( $text ): ?string {
-		if ( ! is_string( $text ) || strlen( $text ) > 128 ||
-			0 !== preg_match( '~[<>\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|//|www\.|(?:https?|data|javascript):~iu', $text ) ) {
+		if ( ! is_string( $text ) || strlen( $text ) > 128 ) {
 			return null;
 		}
 
-		$text = trim( preg_replace( '/\p{Zs}+/u', ' ', $text ) );
-		return preg_match( '/\A.{1,32}\z/u', $text ) ? $text : null;
+		$text = EnglishText::normalize( $text );
+		if ( null === $text || '' === $text || strlen( $text ) > 32 ||
+			preg_match( '~//|www\.|(?:https?|data|javascript):~i', $text ) ) {
+			return null;
+		}
+		return $text;
 	}
 }

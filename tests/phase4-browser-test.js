@@ -77,6 +77,11 @@ async function testScramble(root, requests, check, tick) {
     check(get('[data-wsg-title]').textContent === 'Custom title' && getComputedStyle(get('li strong')).textTransform === 'lowercase', 'Latest presentation');
     shuffle.click();
     check(latest().body.previous_student_tokens.join() === previous.join(), 'Shuffle hints');
+    const shuffleCalls = requests.length;
+    edit('title', '<b>');
+    check(fields.title.hasAttribute('aria-invalid') && get('[data-wsg-title]').textContent === 'Custom title' &&
+        tokens().join() === previous.join() && requests.length === shuffleCalls, 'Invalid title during Shuffle');
+    edit('title', 'Custom title');
     latest().reject(new Error('offline'));
     await tick();
     check(!shuffle.disabled && previous.join() === tokens().join() && get('[data-wsg-error]').textContent, 'Offline shuffle preserves result');
@@ -123,7 +128,12 @@ async function testScramble(root, requests, check, tick) {
         check(page.querySelector('small.wsg-paper__page-number').textContent === 'Page ' + (i + 1) + ' of ' + pages.length, 'Page numbering');
     });
     check(document.documentElement.scrollWidth <= innerWidth, 'Generated viewport overflow');
-    check(Array.from(root.querySelectorAll('[data-wsg-action]')).every(b => b === shuffle || b.disabled), 'Download and print disabled');
+    const worksheetPdf = get('[data-wsg-action="worksheet-pdf"]');
+    const answerKeyPdf = get('[data-wsg-action="answer-key-pdf"]');
+    check(get('[data-wsg-action="print"]').disabled && !worksheetPdf.disabled && !answerKeyPdf.disabled &&
+        Array.from(root.querySelectorAll('[data-wsg-action]')).every(b =>
+            b === shuffle || b === worksheetPdf || b === answerKeyPdf || b.disabled),
+        'PDF downloads enable after generation while browser print stays disabled');
     get('[data-wsg-paper]').dataset.wsgPaperSize = 'a4';
     edit('theme_id', 'plain');
     await settled();

@@ -20,7 +20,8 @@ const widths = width ? [Number(width)] : smoke ? [1280] : [320,360,375,390,414,4
 const controls = {
     phase3: ["JSON.stringify(bank) === JSON.stringify(words)", 'Word bank'],
     phase4: ["tokens().length === 20", 'Ordinary twenty questions'],
-    phase5: ["grid().querySelectorAll('td').length === 144", 'Rendered sample grid']
+    phase5: ["grid().querySelectorAll('td').length === 144", 'Rendered sample grid'],
+    phase7d: ["!root.querySelector('[data-wsg-action=\"worksheet-pdf\"]').disabled", 'PDF action enabled']
 };
 if (only) { assert(Object.hasOwn(controls, only), 'Unknown suite'); }
 let html;

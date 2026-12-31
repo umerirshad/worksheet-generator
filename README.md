@@ -4,12 +4,13 @@ Create Word Scramble and Word Search worksheets in WordPress. Each generator has
 
 ## Status
 
-Version `0.1.0` is an unreleased development version.
+Version `0.1.0` is an unreleased Chicken Scratch deployment candidate. It is not production-certified; see [Current limitations](#current-limitations).
 
 ## Requirements
 
 - WordPress 6.5 or newer
-- PHP 8.1 or newer
+- PHP 8.1 or newer (PHP 8.1 runtime compatibility has not yet been verified)
+- PHP DOM and mbstring extensions for PDF generation
 
 ## Installation
 
@@ -17,7 +18,7 @@ Version `0.1.0` is an unreleased development version.
 2. Activate **Worksheet Generator** from the WordPress Plugins screen.
 3. Add one of the supported shortcodes to a page or compatible shortcode widget.
 
-The plugin does not create pages, roles, database tables, scheduled events, or settings on activation.
+Activation creates or upgrades the temporary snapshot and admission tables and schedules expiry cleanup. Deactivation unschedules cleanup but preserves stored data. The plugin does not create pages, roles, or settings.
 
 ## Shortcodes
 
@@ -44,6 +45,14 @@ Enter one English word or phrase per line and select **Create Worksheet**, or ch
 ### Customize the preview
 
 Choose Orbit, Botanical or Plain, switch between uppercase and lowercase, or edit the title (up to 48 characters). These changes preserve the puzzle. Editing entries or grid settings clears an incompatible worksheet. **Reset** restores the initial settings.
+
+Worksheet content is English-only for V1.0. The optional title and footer accept ASCII letters, digits, ordinary spaces and the following punctuation
+
+~~~text
+- ' " . , : ; ! ? & ( ) / # +
+~~~
+
+Leading and trailing spaces are trimmed and repeated spaces count as one. Tabs, line breaks, accented letters, smart quotes and other unsupported characters produce a title error. The preview keeps the last valid heading while you correct the draft. Interface translations remain available through WordPress.
 
 Long worksheets continue on numbered pages. The Word Search grid stays together. The word bank keeps your entry order and shows its heading on each page that contains entries. On narrow screens, scroll sideways within a wide grid to see every column.
 
@@ -73,10 +82,12 @@ add_filter(
 
 For a generator-specific accent, replace the color assignment with `$branding['color'] = 'word-search' === $generator_id ? 'navy' : 'ink';`.
 
-- `text` defaults to the translated **Worksheet Studio**. Supply 1–32 Unicode code points after trimming and collapsing space separators. The raw UTF-8 limit is 128 bytes. Combining marks count separately. Angle brackets, control and formatting characters, line breaks and URL markers (`//`, `www.`, `http:`, `https:`, `data:`, `javascript:`) trigger fallback anywhere in the text.
+- `text` defaults to **Chicken Scratch**. Supply 1–32 characters using the title rules above, with at most 128 raw bytes. URL markers (`//`, `www.`, `http:`, `https:`, `data:`, `javascript:`) anywhere in the label trigger fallback.
 - `color` accepts `default` (original gray), `navy`, `forest` or `ink`. Only the branding text changes color.
 - Missing or invalid fields use their individual defaults. Returning a non-array or including unknown keys restores both defaults. Branding is set on the server and requires no changes to the shortcodes or generation requests.
 
 ## Current limitations
 
-Worksheets are temporary. Refreshing or leaving the page clears the current worksheet. Printing, worksheet PDF downloads, answer key PDF downloads and answer key previews are unavailable. The plugin does not provide saved worksheets, quotas, membership integrations, analytics or an admin settings page.
+Worksheets and owner-bound PDF snapshots are temporary; snapshots expire after 30 minutes and are subject to admission limits. Word Scramble PDFs preserve the exact scrambled words shown in the generated preview. Word Search PDFs may use a different random layout than its preview. Both PDFs use the same snapshot until settings change or it expires.
+
+This is a controlled deployment candidate, not a production certification. PHP 8.1 and WordPress 6.5 runtime compatibility, actual WordPress/Apache PDF delivery, and the historical snapshot 503 request stage remain unverified. Composer audit of the reconstructed dependency candidate reported no advisories, but the production dependency/security audit and LGPL legal review remain pending. See [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for bundled notices. The plugin does not provide saved worksheets, membership integrations, analytics or an admin settings page.

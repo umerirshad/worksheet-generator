@@ -78,6 +78,7 @@ if ( in_array( '--browser-fixture', $argv, true ) || defined( 'WSG_TEST_BRANDING
 	function shortcode_atts( $defaults, $args ) { return array_merge( $defaults, $args ); }
 	function wp_generate_uuid4() { return bin2hex( random_bytes( 16 ) ); }
 	function rest_url( $route ) { return '/' . $route; }
+	function is_ssl() { return true; }
 	function esc_html( $value ) { return htmlspecialchars( $value, ENT_QUOTES, 'UTF-8' ); }
 	function esc_attr( $value ) { return esc_html( $value ); }
 	function esc_url( $value ) { return esc_attr( $value ); }
@@ -166,8 +167,8 @@ if ( in_array( '--browser-fixture', $argv, true ) || defined( 'WSG_TEST_BRANDING
 	} else {
 		echo '<script>', file_get_contents( __DIR__ . '/browser-harness.js' ), '</script>';
 		echo '<script>if (window !== window.top) {', $frontend, '}</script>';
-		foreach ( array( 3, 4, 5 ) as $phase ) {
-			echo '<script>', file_get_contents( __DIR__ . "/phase$phase-browser-test.js" ), '</script>';
+		foreach ( array( 'phase3', 'phase4', 'phase5', 'phase7d' ) as $suite ) {
+			echo '<script>', file_get_contents( __DIR__ . "/$suite-browser-test.js" ), '</script>';
 		}
 	}
 	echo '</body></html>';
@@ -185,7 +186,7 @@ foreach ( array( 'word-search' => array( 17, 20 ), 'word-scramble' => array( 20,
 	for ( $i = 0; $i < $max; ++$i ) {
 		$lines[] = str_repeat( 'z', $length - 1 ) . chr( 65 + $i );
 	}
-	$input = array( 'generator_id' => $id, 'source_lines' => $lines, 'title' => str_repeat( 'é', 48 ) );
+	$input = array( 'generator_id' => $id, 'source_lines' => $lines, 'title' => str_repeat( 'A', 48 ) );
 	if ( 'word-search' === $id ) {
 		$input['generator_config'] = array( 'rows' => 20, 'columns' => 5 );
 	}
@@ -199,6 +200,8 @@ foreach ( array( 'word-search' => array( 17, 20 ), 'word-scramble' => array( 20,
 		array( 'source_lines' => array( 'key' => 'Apple' ) ),
 		array( 'title' => str_repeat( 'a', 49 ) ),
 		array( 'title' => array() ),
+		array( 'title' => str_repeat( 'é', 48 ) ),
+		array( 'title' => "\xff" ),
 		array( 'generator_id' => 'unknown' ),
 		array( 'generator_config' => array( 'other' => 1 ) ),
 		array( 'generator_config' => 'wrong' ),

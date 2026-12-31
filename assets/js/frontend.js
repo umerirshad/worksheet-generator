@@ -6,6 +6,61 @@
 
     const twoGuideMinimumLetters = 16;
     const layoutUpdates = new WeakMap();
+    const guestCsrf = { proof: '', expiresAt: 0, pending: null };
+
+    async function guestProof(root, refresh = false) {
+        if (refresh) {
+            guestCsrf.proof = '';
+            guestCsrf.expiresAt = 0;
+        }
+        if (guestCsrf.proof && Date.now() < guestCsrf.expiresAt - 60000) {
+            return guestCsrf.proof;
+        }
+        if (guestCsrf.pending) { return guestCsrf.pending; }
+        guestCsrf.pending = (async () => {
+            const response = await window.fetch(root.dataset.wsgOwnerContextEndpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: '{}'
+            });
+            if (!response.ok) { throw new Error('owner-context'); }
+            const body = await response.json();
+            const proof = response.headers.get('X-WSG-CSRF-Proof');
+            if (typeof proof !== 'string' || !/^[A-Za-z0-9_-]{102}$/.test(proof) ||
+                !Number.isInteger(body.expires_in) || body.expires_in < 1 || body.expires_in > 1800) {
+                throw new Error('owner-context');
+            }
+            guestCsrf.proof = proof;
+            guestCsrf.expiresAt = Date.now() + body.expires_in * 1000;
+            return proof;
+        })().finally(() => { guestCsrf.pending = null; });
+        return guestCsrf.pending;
+    }
+
+    async function postV2(root, endpoint, body, signal) {
+        const nonce = root.dataset.wsgRestNonce;
+        const guest = !nonce;
+        async function send(proof) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (guest) { headers['X-WSG-CSRF-Proof'] = proof; }
+            else { headers['X-WP-Nonce'] = nonce; }
+            return window.fetch(endpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers,
+                body: JSON.stringify(body),
+                signal: signal || undefined
+            });
+        }
+        let proof = guest ? await guestProof(root) : '';
+        let response = await send(proof);
+        if (guest && response.status === 403) {
+            proof = await guestProof(root, true);
+            response = await send(proof);
+        }
+        return response;
+    }
 
     function refreshLayouts(event) {
         document.querySelectorAll(selector).forEach(root => layoutUpdates.get(root)?.(event.type === 'loadingdone'));
@@ -76,12 +131,17 @@
         const scramble = root.dataset.wsgGenerator === 'word-scramble';
         const search = root.dataset.wsgGenerator === 'word-search';
         const shuffle = root.querySelector('[data-wsg-action="shuffle"]');
+        const worksheetPdf = root.querySelector('[data-wsg-action="worksheet-pdf"]');
+        const answerKeyPdf = root.querySelector('[data-wsg-action="answer-key-pdf"]');
+        const pdfButtons = [worksheetPdf, answerKeyPdf];
         const shuffleLabel = shuffle.textContent;
         const submitLabel = submit.querySelector('[data-wsg-submit-label]');
         const idleLabel = submitLabel.textContent;
         if ((scramble && !template) || (search && (!sample.config || !fields.rows || !fields.columns || !fields.diagonals)) ||
             !Array.isArray(sample.words) || !fields.case_mode || !fields.theme_id || !count || !status || !error || !summary ||
-            !root.dataset.wsgEndpoint || !words || !title || !guide || !content || !paper ||
+            !root.dataset.wsgEndpoint || !root.dataset.wsgSnapshotEndpoint || !root.dataset.wsgOwnerContextEndpoint ||
+            !root.dataset.wsgWorksheetPdfEndpoint || !root.dataset.wsgAnswerKeyPdfEndpoint ||
+            !worksheetPdf || !answerKeyPdf || !words || !title || !guide || !content || !paper ||
             !root.querySelector('[data-wsg-reset]') || root.querySelectorAll('[data-wsg-sample]').length !== 2) {
             throw new Error('Incomplete worksheet markup: ' + root.id);
         }
@@ -92,6 +152,183 @@
         let activeAction = null;
         let revision = 0;
         let controller = null;
+        let pdfReference = '';
+        let pdfExpiresAt = 0;
+        let pdfSnapshotPromise = null;
+        let scrambleReceipt = '';
+        let pdfController = null;
+        let pdfRevision = 0;
+        let pdfBusy = false;
+        let pdfExpired = false;
+        const downloadUrls = new Set();
+
+        function updatePdfButtons() {
+            const enabled = root.dataset.wsgPdfSecure === '1' && validation === 'valid' &&
+                !pdfBusy && !pdfExpired && !title.dataset.wsgErrorId && root.isConnected;
+            pdfButtons.forEach(button => { button.disabled = !enabled; });
+        }
+
+        function invalidatePdfState() {
+            pdfRevision++;
+            pdfReference = '';
+            pdfExpiresAt = 0;
+            pdfSnapshotPromise = null;
+            pdfExpired = false;
+            pdfBusy = false;
+            if (pdfController) { pdfController.abort(); }
+            pdfController = null;
+            downloadUrls.forEach(url => window.URL.revokeObjectURL(url));
+            downloadUrls.clear();
+            updatePdfButtons();
+        }
+
+        async function errorCode(response) {
+            try {
+                const body = await response.json();
+                return typeof body.code === 'string' ? body.code : '';
+            } catch {
+                return '';
+            }
+        }
+
+        async function createPdfSnapshot(epoch, signal) {
+            if (pdfReference && Date.now() < pdfExpiresAt) { return pdfReference; }
+            if (pdfReference && Date.now() >= pdfExpiresAt) {
+                pdfReference = '';
+                pdfExpiresAt = 0;
+                pdfExpired = true;
+                throw new Error('wsg_export_unavailable');
+            }
+            if (!pdfSnapshotPromise) {
+                const submitted = {
+                    generator_id: root.dataset.wsgGenerator,
+                    title: title.value,
+                    source_lines: words.value.split('\n'),
+                    case_mode: fields.case_mode.value,
+                    theme_id: fields.theme_id.value,
+                    generator_config: configuration()
+                };
+                if (scramble) {
+                    if (!scrambleReceipt) { throw new Error('wsg_scramble_receipt_unavailable'); }
+                    submitted.generation_receipt = scrambleReceipt;
+                }
+                const pending = (async () => {
+                    const response = await postV2(root, root.dataset.wsgSnapshotEndpoint, submitted, signal);
+                    if (!response.ok) { throw new Error(await errorCode(response) || 'wsg_snapshot_failed'); }
+                    const body = await response.json();
+                    const keys = Object.keys(body).sort().join(',');
+                    const expectedKeys = ['expires_at', 'generator_id', 'schema_version', 'snapshot_reference'].sort().join(',');
+                    const expiry = Date.parse(body.expires_at);
+                    if (keys !== expectedKeys || body.generator_id !== root.dataset.wsgGenerator ||
+                        body.schema_version !== 1 || typeof body.snapshot_reference !== 'string' ||
+                        !/^[A-Za-z0-9_-]{43}$/.test(body.snapshot_reference) ||
+                        !Number.isFinite(expiry) || expiry <= Date.now()) {
+                        throw new Error('wsg_snapshot_failed');
+                    }
+                    return { reference: body.snapshot_reference, expiresAt: expiry };
+                })();
+                pdfSnapshotPromise = pending;
+            }
+            const pending = pdfSnapshotPromise;
+            try {
+                const created = await pending;
+                if (epoch !== pdfRevision) { throw new DOMException('Stale PDF request.', 'AbortError'); }
+                pdfReference = created.reference;
+                pdfExpiresAt = created.expiresAt;
+                return pdfReference;
+            } finally {
+                if (pdfSnapshotPromise === pending) { pdfSnapshotPromise = null; }
+            }
+        }
+
+        function downloadPdfFile(blob, filename) {
+            const url = window.URL.createObjectURL(blob);
+            downloadUrls.add(url);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            link.hidden = true;
+            document.body.append(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => {
+                window.URL.revokeObjectURL(url);
+                downloadUrls.delete(url);
+            }, 60000);
+        }
+
+        async function downloadPdf(answerKey) {
+            if (pdfBusy || root.dataset.wsgPdfSecure !== '1' || validation !== 'valid' ||
+                title.dataset.wsgErrorId || pdfExpired) {
+                if (root.dataset.wsgPdfSecure !== '1') { status.textContent = root.dataset.wsgPdfInsecure; }
+                return;
+            }
+            const epoch = pdfRevision;
+            pdfBusy = true;
+            pdfController = window.AbortController ? new AbortController() : null;
+            const signal = pdfController ? pdfController.signal : undefined;
+            const endpoint = answerKey ? root.dataset.wsgAnswerKeyPdfEndpoint : root.dataset.wsgWorksheetPdfEndpoint;
+            pendingRemoval.observe(document, {childList: true, subtree: true});
+            status.textContent = root.dataset.wsgPdfPreparing;
+            error.textContent = '';
+            updatePdfButtons();
+            try {
+                const reference = await createPdfSnapshot(epoch, signal);
+                if (epoch !== pdfRevision) { return; }
+                const response = await postV2(root, endpoint, {
+                    generator_id: root.dataset.wsgGenerator,
+                    snapshot_reference: reference
+                }, signal);
+                if (epoch !== pdfRevision) { return; }
+                if (response.status === 410) {
+                    pdfReference = '';
+                    pdfExpiresAt = 0;
+                    pdfExpired = true;
+                    status.textContent = root.dataset.wsgPdfExpired;
+                    return;
+                }
+                if (!response.ok) {
+                    const code = await errorCode(response);
+                    if ('wsg_export_unavailable' === code) {
+                        pdfReference = '';
+                        pdfExpiresAt = 0;
+                        pdfExpired = true;
+                        status.textContent = root.dataset.wsgPdfExpired;
+                    } else if (response.status === 403) {
+                        status.textContent = root.dataset.wsgPdfUnavailable;
+                    } else {
+                        throw new Error(code || 'wsg_pdf_render_failed');
+                    }
+                    return;
+                }
+                const contentType = response.headers.get('Content-Type') || '';
+                const disposition = response.headers.get('Content-Disposition') || '';
+                const filename = disposition.match(/\bfilename="([a-z0-9-]+\.pdf)"/i)?.[1];
+                if (!/^application\/pdf(?:\s*;|$)/i.test(contentType) || !filename) {
+                    throw new Error('wsg_pdf_render_failed');
+                }
+                const blob = await response.blob();
+                if (await blob.slice(0, 5).text() !== '%PDF-') { throw new Error('wsg_pdf_render_failed'); }
+                if (epoch !== pdfRevision) { return; }
+                downloadPdfFile(blob, filename);
+                status.textContent = root.dataset.wsgPdfReady;
+            } catch (failure) {
+                if (epoch === pdfRevision && failure.name !== 'AbortError') {
+                    status.textContent = failure.message === 'wsg_export_unavailable'
+                        ? root.dataset.wsgPdfExpired
+                        : failure.message === 'wsg_pdf_download_unavailable'
+                            ? root.dataset.wsgPdfUnavailable
+                            : root.dataset.wsgPdfFailed;
+                }
+            } finally {
+                if (epoch === pdfRevision) {
+                    pdfBusy = false;
+                    pdfController = null;
+                    pendingRemoval.disconnect();
+                    updatePdfButtons();
+                }
+            }
+        }
 
         function displayLines() {
             return words.value.split(/\r?\n/).map(line => line.replace(/^ +| +$/g, '').replace(/ +/g, ' ')).filter(Boolean);
@@ -115,16 +352,27 @@
             ['upper', 'lower'].forEach(id => {
                 paper.classList.toggle('wsg-generator__paper--case-' + id, id === mode);
             });
-            // Match the server's Unicode code-point limit after whitespace
-            // normalization. Leave an invalid draft editable, off the paper.
+            // Preserve the last compatible heading while the raw draft is invalid.
             const heading = paper.querySelector('[data-wsg-title]');
-            const draft = title.value.replace(/\p{White_Space}+/gu, ' ').replace(/^ | $/g, '');
-            if (/^.{49}/su.test(draft)) {
-                if (!title.dataset.wsgErrorId) {
-                    showErrors([{field: 'title', message: root.dataset.wsgTitleLimit}], '', false);
+            const raw = title.value;
+            const punctuation = root.dataset.wsgTitlePunctuation;
+            let unsupported = false;
+            for (const character of raw) {
+                if (!/[A-Za-z0-9 ]/.test(character) && !punctuation.includes(character)) {
+                    unsupported = true;
+                    break;
                 }
-            } else if (heading.textContent !== draft) {
-                heading.textContent = draft;
+            }
+            const draft = unsupported ? '' : raw.trim().replace(/ +/g, ' ');
+            const message = unsupported ? root.dataset.wsgTitleUnsupported :
+                draft.length > 48 ? root.dataset.wsgTitleLimit : '';
+            if (message) {
+                if (!title.dataset.wsgErrorId || title.nextElementSibling.querySelector('li')?.textContent !== message) {
+                    showErrors([{field: 'title', message}], '', false);
+                }
+            } else {
+                clearFieldError(title);
+                if (heading.textContent !== draft) { heading.textContent = draft; }
             }
             count.textContent = displayLines().length + ' / ' + count.dataset.wsgMax;
         }
@@ -265,7 +513,7 @@
 
             const {height, width: across} = searchResult;
             const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-            const minimum = Math.ceil(1.125 * rem);
+            const minimum = Math.ceil(rem);
             const scroll = across * minimum + 2 > width;
             cue.hidden = !scroll;
             if (scroll) {
@@ -362,6 +610,7 @@
             guide.querySelector('[data-wsg-initial]').hidden = next !== 'empty';
             guide.querySelector('[data-wsg-pending]').hidden = next !== 'pending';
             summary.textContent = '';
+            updatePdfButtons();
         }
 
         function renderSearch() {
@@ -435,6 +684,8 @@
 
         function invalidate(next) {
             pendingRemoval.disconnect();
+            invalidatePdfState();
+            scrambleReceipt = '';
             activeAction = null;
             revision++;
             if (controller) { controller.abort(); }
@@ -445,9 +696,13 @@
             shuffle.textContent = shuffleLabel;
             shuffle.disabled = scramble ? !rows.length : !searchResult;
             form.removeAttribute('aria-busy');
-            form.querySelectorAll('[data-wsg-error-id]').forEach(clearFieldError);
+            // The editable title can outlive a request, including widget removal.
+            form.querySelectorAll('[data-wsg-error-id]').forEach(field => {
+                if (field !== title) { clearFieldError(field); }
+            });
             error.textContent = '';
             status.textContent = '';
+            updatePdfButtons();
         }
 
         function showErrors(errors, fallback, focus = true) {
@@ -502,8 +757,10 @@
             }
             if (event.type === 'input') { editedValues.set(field, value); }
             if (['title', 'theme_id', 'case_mode'].includes(field.name)) {
-                clearFieldError(field);
+                if (field !== title) { clearFieldError(field); }
                 syncPaper();
+                invalidatePdfState();
+                if (field === title && title.dataset.wsgErrorId) { return; }
                 schedulePagination();
                 return;
             }
@@ -627,8 +884,11 @@
                 if (response.ok && scramble) {
                     if (!validScramble(body, submittedWords)) { throw new Error(); }
                     rows = body.layout.rows;
+                    const receipt = response.headers?.get('X-WSG-Scramble-Receipt') || '';
+                    scrambleReceipt = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(receipt) ? receipt : '';
                     summary.textContent = action === 'sample' ? root.dataset.wsgSampleLabel : '';
                     validation = 'valid';
+                    updatePdfButtons();
                     paginate();
                     status.textContent = body.message;
                 } else if (response.ok && search) {
@@ -648,6 +908,7 @@
                     searchResult = { grid: layout.grid.slice(), wordBank: layout.word_bank.slice(), height: layout.height, width: layout.width };
                     summary.textContent = action === 'sample' ? root.dataset.wsgSampleLabel : '';
                     validation = 'valid';
+                    updatePdfButtons();
                     renderSearch();
                     status.textContent = body.message;
                 } else {
@@ -684,12 +945,18 @@
                     shuffle.disabled = scramble ? !rows.length : !searchResult;
                     submit.disabled = false;
                     form.removeAttribute('aria-busy');
+                    updatePdfButtons();
                 }
             }
         }
 
+        worksheetPdf.addEventListener('click', () => downloadPdf(false));
+        answerKeyPdf.addEventListener('click', () => downloadPdf(true));
+        window.addEventListener('pagehide', invalidatePdfState);
+
         submit.disabled = false;
         syncPaper();
+        updatePdfButtons();
         if (displayLines().length) { showPreview('pending'); }
     }
 

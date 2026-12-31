@@ -44,15 +44,9 @@ final class WorksheetInputNormalizer {
 			$result->add_error( new ValidationError( 'invalid_title', 'title', __( 'Enter a text title.', 'worksheet-generator' ) ) );
 			return $result;
 		}
-		$title = trim( preg_replace( '/\s+/u', ' ', $payload['title'] ) );
-		if ( preg_match( '/^.{49}/us', $title ) ) {
-			$result->add_error( new ValidationError( 'title_too_long', 'title', __( 'Use a worksheet title of 48 characters or fewer.', 'worksheet-generator' ) ) );
-		}
-
+		$title     = self::normalize_title( $payload['title'], $result );
 		$case_mode = $payload['case_mode'];
-		if ( ! in_array( $case_mode, array( 'upper', 'lower' ), true ) ) {
-			$result->add_error( new ValidationError( 'invalid_case', 'case_mode', __( 'Select uppercase or lowercase.', 'worksheet-generator' ) ) );
-		}
+		self::validate_case( $case_mode, $result );
 
 		$theme_id = $payload['theme_id'];
 		if ( ! ThemeCatalog::supports( $theme_id ) ) {
@@ -79,6 +73,26 @@ final class WorksheetInputNormalizer {
 		$data['entries'] = $entries;
 		$result->set_data( $data );
 		return $result;
+	}
+
+	/** Preserve an empty presentation title before generator-specific defaults. */
+	public static function normalize_title( string $title, ValidationResult $result ): string {
+		$title = EnglishText::normalize( $title );
+		if ( null === $title ) {
+			$result->add_error( new ValidationError( 'title_unsupported_characters', 'title', __( 'Use English letters, numbers, spaces and supported punctuation only.', 'worksheet-generator' ) ) );
+			return '';
+		}
+		if ( strlen( $title ) > 48 ) {
+			$result->add_error( new ValidationError( 'title_too_long', 'title', __( 'Use a worksheet title of 48 characters or fewer.', 'worksheet-generator' ) ) );
+		}
+
+		return $title;
+	}
+
+	public static function validate_case( $case_mode, ValidationResult $result ): void {
+		if ( ! in_array( $case_mode, array( 'upper', 'lower' ), true ) ) {
+			$result->add_error( new ValidationError( 'invalid_case', 'case_mode', __( 'Select uppercase or lowercase.', 'worksheet-generator' ) ) );
+		}
 	}
 
 	private function configuration( $config, array $definition, ValidationResult $result ) {

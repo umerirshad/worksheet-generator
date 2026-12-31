@@ -1,0 +1,29 @@
+{
+  "name": "worksheet-generator/scoped-dompdf-runtime",
+  "description": "Autoload metadata for the namespaced Phase 7C Dompdf artifact",
+  "type": "project",
+  "require": {
+    "php": ">=8.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "WSG\\Vendor\\Dompdf\\Dompdf\\": "dompdf/dompdf/src/",
+      "WSG\\Vendor\\Dompdf\\FontLib\\": "dompdf/php-font-lib/src/FontLib/",
+      "WSG\\Vendor\\Dompdf\\Svg\\": "dompdf/php-svg-lib/src/Svg/",
+      "WSG\\Vendor\\Dompdf\\Masterminds\\": "masterminds/html5/src/",
+      "WSG\\Vendor\\Dompdf\\Sabberworm\\CSS\\": "sabberworm/php-css-parser/src/"
+    },
+    "classmap": [
+      "dompdf/dompdf/lib/"
+    ],
+    "files": [
+      "sabberworm/php-css-parser/src/Rule/Rule.php",
+      "sabberworm/php-css-parser/src/RuleSet/RuleContainer.php"
+    ]
+  },
+  "config": {
+    "allow-plugins": false,
+    "optimize-autoloader": true,
+    "sort-packages": true
+  }
+}

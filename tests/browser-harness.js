@@ -8,7 +8,7 @@
             document.body.replaceChildren(report);
             const params = new URLSearchParams(location.search);
             const widths = params.has('width') ? [Number(params.get('width'))] : params.has('smoke') ? [1280] : [320,360,375,390,414,480,768,1024,1280,1440];
-            for (const suite of ['phase3', 'phase4', 'phase5']) {
+            for (const suite of ['phase3', 'phase4', 'phase5', 'phase7d']) {
                 if (params.has('only') && params.get('only') !== suite) { continue; }
                 for (const width of widths) {
                     const frame = document.createElement('iframe');
@@ -61,7 +61,10 @@
     if (width <= 768) { window.AbortController = undefined; }
     // Deliberately allow late settlements even after cancellation.
     window.fetch = (url, options) => new Promise((resolve, reject) => {
-        requests.push({ url, resolve, reject, method: options.method, body: JSON.parse(options.body), signal: options.signal });
+        requests.push({
+            url, resolve, reject, method: options.method, body: JSON.parse(options.body),
+            headers: options.headers, credentials: options.credentials, signal: options.signal
+        });
     });
     const roots = [...document.querySelectorAll('[data-wsg-generator]')];
     const [scramble, search] = roots;
@@ -83,6 +86,7 @@
             if (suite === 'phase3') { await testShared(roots, requests, check, tick); }
             if (suite === 'phase4') { await testScramble(scramble, requests, check, tick); }
             if (suite === 'phase5') { await testSearch(search, requests, check, tick); }
+            if (suite === 'phase7d') { await testDownloads(roots, requests, check, tick); }
             check(assertions > before && requests.length > 0, 'Suite assertions and requests executed');
             await tick();
         } catch (error) {

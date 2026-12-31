@@ -138,9 +138,9 @@ async function testSearch(search, requests, check, tick) {
         const bank = [...search.querySelectorAll('.wsg-paper__bank li')].map(el => el.textContent);
         check(JSON.stringify(bank) === JSON.stringify(result.layout.word_bank), 'Rendered ordered bank');
         check(!get('td[class], td[style], [data-wsg-answer], mark'), 'No answer highlighting');
-        for (const action of ['print','worksheet-pdf','answer-key-pdf']) {
-            check(get('[data-wsg-action="' + action + '"]').disabled, 'Disabled ' + action);
-        }
+        check(get('[data-wsg-action="print"]').disabled, 'Print remains outside the download integration');
+        check(!get('[data-wsg-action="worksheet-pdf"]').disabled &&
+            !get('[data-wsg-action="answer-key-pdf"]').disabled, 'Both PDF actions enable only for a valid worksheet');
     }
     check(fields.title.value === '' && fields.words.value === '', 'Empty initial controls');
     check(!get('[data-wsg-fixture]') && !grid() && !get('[data-wsg-initial]').hidden && !get('[data-wsg-guide]').hidden &&
@@ -185,6 +185,12 @@ async function testSearch(search, requests, check, tick) {
     await render(pending, cases.phrase);
     check(get('[data-wsg-title]').textContent === 'Latest' && paper.classList.contains('wsg-generator__paper--theme-botanical') &&
         getComputedStyle(get('td')).textTransform === 'lowercase' && getComputedStyle(get('.wsg-paper__bank li')).textTransform === 'lowercase', 'Latest presentation wins');
+    const bankBefore = get('.wsg-paper__bank').textContent;
+    edit('title', 'ABC اردو');
+    check(fields.title.hasAttribute('aria-invalid') && get('[data-wsg-title]').textContent === 'Latest' &&
+        grid().textContent === cases.phrase.layout.grid.join('') && get('.wsg-paper__bank').textContent === bankBefore &&
+        requests.length === calls, 'Invalid draft preserves Search');
+    edit('title', 'Latest');
     for (const change of [() => edit('theme_id','plain'), () => edit('title','Renamed'), () => edit('case_mode','upper'),
         () => { search.style.width = '80%'; }, () => document.fonts.dispatchEvent(new Event('loadingdone'))]) {
         grid().removeAttribute('aria-rowcount');
@@ -289,6 +295,9 @@ async function testSearch(search, requests, check, tick) {
     check(!second.querySelector('table') && grid() === prior && scramble.querySelectorAll('ol li').length === 6, 'Independent Reset');
     second.querySelector('[data-wsg-sample]').click();
     const detached = requests.at(-1);
+    const draft = second.querySelector('[name=title]');
+    draft.value = 'Rejected<';
+    draft.dispatchEvent(new Event('input', {bubbles:true}));
     widget.remove();
     await tick();
     check((!detached.signal || detached.signal.aborted) && !second.querySelector('form').hasAttribute('aria-busy'),
@@ -297,10 +306,11 @@ async function testSearch(search, requests, check, tick) {
     check(!second.querySelector('table') && grid() === prior, 'Detached response ignored');
     document.body.append(widget);
     ready([widget]);
+    check(draft.hasAttribute('aria-invalid') && !fields.title.hasAttribute('aria-invalid'), 'Reattached draft keeps isolated feedback');
     const resumed = requests.length;
     second.querySelector('[data-wsg-sample]').click();
     await complete(requests.at(-1), cases.sample);
-    check(requests.length === resumed + 1 && second.querySelector('table'), 'Reattached widget runs once');
+    check(requests.length === resumed + 1 && second.querySelector('table') && !draft.hasAttribute('aria-invalid'), 'Reattached widget runs once');
     widget.remove();
 
     for (const [height, width] of [[5,5],[8,8],[10,10],[12,12],[15,15],[17,17],[20,20],[5,20],[20,5],[10,15],[15,10]]) {

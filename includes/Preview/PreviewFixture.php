@@ -7,6 +7,7 @@
 
 namespace WorksheetGenerator\Preview;
 
+use WorksheetGenerator\Domain\Input\EnglishText;
 use WorksheetGenerator\Domain\Theme\ThemeCatalog;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -15,8 +16,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class PreviewFixture {
 	public static function for_generator( $generator_id ) {
+		$title  = EnglishText::normalize( __( 'Space explorers', 'worksheet-generator' ) );
 		$sample = array(
-			'title' => __( 'Space explorers', 'worksheet-generator' ),
+			'title' => null !== $title && '' !== $title && strlen( $title ) <= 48 ? $title : 'Space explorers',
 			'words' => array( 'Planet', 'Rocket', 'Orbit', 'Comet', 'Galaxy', 'Meteor' ),
 		);
 

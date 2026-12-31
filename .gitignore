@@ -25,3 +25,9 @@ Desktop.ini
 /node_modules/
 *.zip
 *.tar.gz
+
+# Ship only the scoped Dompdf runtime; ignore all other Composer output.
+!/vendor/
+/vendor/*
+!/vendor/wsg-scoped-dompdf/
+!/vendor/wsg-scoped-dompdf/**

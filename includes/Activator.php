@@ -13,11 +13,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class Activator {
 	/**
-	 * Validate compatibility without creating data.
+	 * Validate compatibility, prepare storage, and schedule snapshot cleanup.
 	 *
 	 * @return void
 	 */
-	public static function activate() {
+	public static function activate( $network_wide = false ) {
 		global $wp_version;
 
 		if ( PHP_VERSION_ID < 80100 ) {
@@ -29,5 +29,13 @@ final class Activator {
 			deactivate_plugins( plugin_basename( WSG_FILE ) );
 			wp_die( esc_html__( 'Worksheet Generator requires WordPress 6.5 or newer.', 'worksheet-generator' ) );
 		}
+
+		if ( ! Infrastructure\ExportSchema::install_or_upgrade() ) {
+			wp_die( esc_html__( 'Worksheet Generator could not prepare its snapshot storage. Retry plugin activation or contact the site administrator.', 'worksheet-generator' ) );
+		}
+		if ( $network_wide && is_multisite() ) {
+			update_site_option( Infrastructure\ExportSchemaUpgradeController::NETWORK_PENDING_OPTION, 1 );
+		}
+		Infrastructure\ExportCleanup::schedule();
 	}
 }

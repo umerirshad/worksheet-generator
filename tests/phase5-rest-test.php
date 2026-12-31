@@ -30,9 +30,17 @@ function _n( $one, $many, $count, $domain ) {
 }
 function add_action( $name, $callback ) { $GLOBALS['wsg_test_hooks'][ $name ][] = $callback; }
 function add_filter( $name, $callback, $priority, $args ) {}
+function wp_next_scheduled( $hook ) { return false; }
+function wp_schedule_event( $timestamp, $recurrence, $hook ) { return true; }
 function add_shortcode( $name, $callback ) {}
 function register_rest_route( $namespace, $route, $args ) {
-	check( 'worksheet-generator/v1' === $namespace && 'POST' === $args['methods'], 'Established POST routes' );
+	$established_v1 = 'worksheet-generator/v1' === $namespace && 'POST' === $args['methods'];
+	$owner_context_v2 = 'worksheet-generator/v2' === $namespace && '/owner-context' === $route && 'POST' === $args['methods'];
+	$snapshot_create_v2 = 'worksheet-generator/v2' === $namespace && '/snapshots' === $route && 'POST' === $args['methods'];
+	$worksheet_pdf_v2 = 'worksheet-generator/v2' === $namespace && '/exports/worksheet' === $route && 'POST' === $args['methods'];
+	$answer_key_pdf_v2 = 'worksheet-generator/v2' === $namespace && '/exports/answer-key' === $route && 'POST' === $args['methods'];
+	check( $established_v1 || $owner_context_v2 || $snapshot_create_v2 || $worksheet_pdf_v2 || $answer_key_pdf_v2,
+		'Established POST routes and the v2 owner-context, snapshot, and PDF routes' );
 	check( ! isset( $GLOBALS['wsg_test_routes'][ $route ] ), 'No duplicate route registration' );
 	$GLOBALS['wsg_test_routes'][ $route ] = $args;
 }
@@ -90,6 +98,9 @@ foreach ( $GLOBALS['wsg_test_hooks']['rest_api_init'] as $register ) {
 }
 $generate = $GLOBALS['wsg_test_routes']['/generate'];
 $validate = $GLOBALS['wsg_test_routes']['/validate'];
+check( isset( $GLOBALS['wsg_test_routes']['/owner-context'] ), 'Plugin registers the v2 owner-context route without replacing v1 routes' );
+check( isset( $GLOBALS['wsg_test_routes']['/exports/worksheet'], $GLOBALS['wsg_test_routes']['/exports/answer-key'] ),
+	'Plugin registers separate worksheet and answer-key PDF routes' );
 $sample = PreviewFixture::for_generator( 'word-search' )['words'];
 $ordinary = explode( ' ', 'Maple River Stone Tulip Cloud Morning Sky Pear Daisy Garden Forest Mountain Dawn Glow Lime Gold Leaf' );
 $base_payload = array( 'generator_id' => 'word-search', 'source_lines' => $sample );
@@ -106,6 +117,19 @@ $GLOBALS['wsg_test_branding'] = static function () {
 foreach ( array( 'word-search', 'word-scramble' ) as $slug ) {
 	$payload = array( 'generator_id' => $slug, 'source_lines' => array( 'Pear' ) );
 	foreach ( array( $validate, $generate ) as $endpoint ) {
+		foreach ( array( 'English Vocabulary Practice', 'Grade 5 - English Vocabulary', "John's English Worksheet", 'Science & Technology', 'English Practice (Level 2)', 'Chapter 3: Animals', 'Unit 1 / Week 2', 'Reading, Writing & Grammar', 'Find the Words!', "What's Missing?", 'Lesson #10', 'English + Science', 'The "Space" Worksheet', "-'\".,:;!?&()/#+", '', '   ', str_repeat( 'A', 48 ) ) as $title ) {
+			$response = wsg_rest_dispatch( $endpoint, $payload + compact( 'title' ) );
+			check( $endpoint === $validate ? $response['valid'] : 200 === $response->status, 'English title' );
+		}
+		foreach ( array( 'تعلیمی ادارہ', 'ABC اردو', 'عربي', 'café', '🌙', '“words”', "a\u{00a0}b", "\u{2003}", '<', '>', '<svg>', "\u{202e}", "\u{200b}", "\t", "a\nb", "\0", "\x01", chr( 96 ), '@', '_' ) as $title ) {
+			$response = wsg_rest_dispatch( $endpoint, $payload + compact( 'title' ) );
+			wsg_rest_error( $response, 400, 'wsg_invalid_input', 'title_unsupported_characters' );
+			check( 'title' === $response->data['errors'][0]['field'], 'Title field' );
+		}
+		wsg_rest_error( wsg_rest_dispatch( $endpoint, $payload + array( 'title' => str_repeat( 'A', 49 ) ) ), 400, 'wsg_invalid_input', 'title_too_long' );
+		$mixed = wsg_rest_dispatch( $endpoint, array( 'generator_id' => $slug, 'title' => 'é', 'source_lines' => array( 'A2' ) ) );
+		wsg_rest_error( $mixed, 400, 'wsg_invalid_input', 'title_unsupported_characters' );
+		wsg_rest_error( $mixed, 400, 'wsg_invalid_input', 'unsupported_characters' );
 		foreach ( array( null, array(), 'Orbit', 'space', '../plain' ) as $bad_theme ) {
 			wsg_rest_error( wsg_rest_dispatch( $endpoint, $payload + array( 'theme_id' => $bad_theme ) ), 400, 'wsg_invalid_input', 'invalid_theme' );
 		}
