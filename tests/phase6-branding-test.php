@@ -19,7 +19,7 @@ set_error_handler( static function ( $level, $message ) {
 	throw new ErrorException( $message, 0, $level );
 } );
 check( array( 'orbit' => 'Orbit', 'botanical' => 'Botanical', 'plain' => 'Plain' ) === ThemeCatalog::options(), 'Ordered theme catalog' );
-$defaults = array( 'text' => 'Worksheet Studio', 'color' => 'default' );
+$defaults = array( 'text' => 'Chicken Scratch', 'color' => 'default' );
 $GLOBALS['wsg_test_branding'] = static function () {
 	throw new RuntimeException( 'Branding must not run for unavailable widgets.' );
 };
@@ -32,7 +32,7 @@ foreach ( array( 'word-scramble', 'word-search' ) as $slug ) {
 	$data = $normalizer->normalize( array( 'generator_id' => $slug, 'source_lines' => array( 'Pear' ) ) )->get_data();
 	check( 'orbit' === $data['theme_id'], 'Default theme' );
 	$html = $shortcode->render( $args );
-	check( str_contains( $html, 'wsg-paper__brand--default">Worksheet Studio</span>' ), 'Unfiltered label' );
+	check( str_contains( $html, 'wsg-paper__brand--default">Chicken Scratch</span>' ), 'Unfiltered label' );
 	$calls = 0;
 	$GLOBALS['wsg_test_branding'] = static function ( $config, $id ) use ( &$calls, $slug, $defaults ) {
 		check( $defaults === $config && $id === $slug, 'Filter arguments' );
@@ -61,7 +61,7 @@ foreach ( array( 'word-scramble', 'word-search' ) as $slug ) {
 	check( $defaults === WorksheetBranding::resolve( $slug ), 'Unexpected key resets both fields' );
 	foreach ( array( 'text' => str_repeat( 'X', 33 ), 'spaces' => "\u{00a0}\u{3000}", 'missing' => null ) as $case => $invalid ) {
 		$GLOBALS['wsg_test_branding'] = static fn() => 'missing' === $case ? array( 'color' => 'ink' ) : array( 'text' => $invalid, 'color' => 'ink' );
-		check( array( 'text' => 'Worksheet Studio', 'color' => 'ink' ) === WorksheetBranding::resolve( $slug ), 'Independent label fallback' );
+		check( array( 'text' => 'Chicken Scratch', 'color' => 'ink' ) === WorksheetBranding::resolve( $slug ), 'Independent label fallback' );
 	}
 	foreach ( array( null, false, 1, 'CSS', new stdClass(), array(), array( 'url' => 'https://invalid' ) ) as $invalid ) {
 		$GLOBALS['wsg_test_branding'] = static fn() => $invalid;

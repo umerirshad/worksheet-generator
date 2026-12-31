@@ -40,6 +40,14 @@ final class AuthorizationPolicy {
 			$allowed = in_array( $generator_id, array( 'word-scramble', 'word-search' ), true ) && null !== $this->registry->module( $generator_id );
 		}
 
+		if ( 'create_export_snapshot' === $action ) {
+			$allowed = in_array( $generator_id, array( 'word-scramble', 'word-search' ), true ) && null !== $this->registry->module( $generator_id );
+		}
+
+		if ( in_array( $action, array( 'download_worksheet_pdf', 'download_answer_key_pdf' ), true ) ) {
+			$allowed = in_array( $generator_id, array( 'word-scramble', 'word-search' ), true ) && null !== $this->registry->module( $generator_id );
+		}
+
 		if ( ! $allowed ) {
 			return false;
 		}

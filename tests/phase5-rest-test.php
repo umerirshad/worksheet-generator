@@ -36,7 +36,11 @@ function add_shortcode( $name, $callback ) {}
 function register_rest_route( $namespace, $route, $args ) {
 	$established_v1 = 'worksheet-generator/v1' === $namespace && 'POST' === $args['methods'];
 	$owner_context_v2 = 'worksheet-generator/v2' === $namespace && '/owner-context' === $route && 'POST' === $args['methods'];
-	check( $established_v1 || $owner_context_v2, 'Established POST routes and the v2 owner-context route' );
+	$snapshot_create_v2 = 'worksheet-generator/v2' === $namespace && '/snapshots' === $route && 'POST' === $args['methods'];
+	$worksheet_pdf_v2 = 'worksheet-generator/v2' === $namespace && '/exports/worksheet' === $route && 'POST' === $args['methods'];
+	$answer_key_pdf_v2 = 'worksheet-generator/v2' === $namespace && '/exports/answer-key' === $route && 'POST' === $args['methods'];
+	check( $established_v1 || $owner_context_v2 || $snapshot_create_v2 || $worksheet_pdf_v2 || $answer_key_pdf_v2,
+		'Established POST routes and the v2 owner-context, snapshot, and PDF routes' );
 	check( ! isset( $GLOBALS['wsg_test_routes'][ $route ] ), 'No duplicate route registration' );
 	$GLOBALS['wsg_test_routes'][ $route ] = $args;
 }
@@ -95,6 +99,8 @@ foreach ( $GLOBALS['wsg_test_hooks']['rest_api_init'] as $register ) {
 $generate = $GLOBALS['wsg_test_routes']['/generate'];
 $validate = $GLOBALS['wsg_test_routes']['/validate'];
 check( isset( $GLOBALS['wsg_test_routes']['/owner-context'] ), 'Plugin registers the v2 owner-context route without replacing v1 routes' );
+check( isset( $GLOBALS['wsg_test_routes']['/exports/worksheet'], $GLOBALS['wsg_test_routes']['/exports/answer-key'] ),
+	'Plugin registers separate worksheet and answer-key PDF routes' );
 $sample = PreviewFixture::for_generator( 'word-search' )['words'];
 $ordinary = explode( ' ', 'Maple River Stone Tulip Cloud Morning Sky Pear Daisy Garden Forest Mountain Dawn Glow Lime Gold Leaf' );
 $base_payload = array( 'generator_id' => 'word-search', 'source_lines' => $sample );

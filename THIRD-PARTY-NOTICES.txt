@@ -1,0 +1,24 @@
+Bundled third-party runtime components
+
+The plugin includes the scoped runtime copies below. The upstream license texts
+and associated notices are included at the listed paths.
+
+- Dompdf 3.1.6 - LGPL-2.1; vendor/wsg-scoped-dompdf/dompdf/dompdf/LICENSE.LGPL
+- PHP-FontLib 1.0.2 - LGPL-2.1-or-later; vendor/wsg-scoped-dompdf/dompdf/php-font-lib/LICENSE
+- PHP-SVG-lib 1.0.2 - LGPL-3.0-or-later; vendor/wsg-scoped-dompdf/dompdf/php-svg-lib/LICENSE
+- Masterminds HTML5 2.15.1 - MIT; vendor/wsg-scoped-dompdf/masterminds/html5/LICENSE.txt
+- Sabberworm CSS Parser 9.5.0 - MIT; vendor/wsg-scoped-dompdf/sabberworm/php-css-parser/LICENSE
+- Composer-generated autoload runtime - MIT; vendor/wsg-scoped-dompdf/vendor/composer/LICENSE
+
+Additional notices and asset terms:
+
+- AFM font notice: vendor/wsg-scoped-dompdf/dompdf/dompdf/lib/fonts/mustRead.html
+- sRGB ICC profile notice: vendor/wsg-scoped-dompdf/dompdf/dompdf/lib/res/sRGB2014.icc.LICENSE
+- Contributor notices: vendor/wsg-scoped-dompdf/dompdf/dompdf/AUTHORS.md,
+  vendor/wsg-scoped-dompdf/dompdf/php-svg-lib/AUTHORS.md, and
+  vendor/wsg-scoped-dompdf/masterminds/html5/CREDITS
+
+This inventory is informational and is not a legal opinion or compliance
+approval. Dependency security review and LGPL/legal review remain pending.
+No first-party LICENSE file was present in the repository during this release
+preparation; no first-party license has been inferred or added.

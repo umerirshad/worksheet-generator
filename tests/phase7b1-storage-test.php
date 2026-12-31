@@ -32,6 +32,8 @@ $GLOBALS['wsg_fake_long_migration'] = false;
 $GLOBALS['wsg_fake_fail_ddl'] = false;
 $GLOBALS['wsg_fake_fail_prefix'] = '';
 $GLOBALS['wsg_fake_bad_columns'] = false;
+$GLOBALS['wsg_fake_force_myisam'] = false;
+$GLOBALS['wsg_fake_fail_engine_conversion'] = false;
 $GLOBALS['wsg_fake_fail_site_list'] = false;
 $GLOBALS['wsg_fake_ddl_calls'] = 0;
 $GLOBALS['wsg_fake_ddl_exception'] = false;
@@ -108,7 +110,9 @@ function dbDelta( $sql ) {
 		$GLOBALS['wsg_fake_disconnect_on_ddl'] = false;
 	}
 	if ( ! empty( $GLOBALS['wpdb']->dbh ) && ! $GLOBALS['wpdb']->fail_ddl && $GLOBALS['wpdb']->prefix !== $GLOBALS['wpdb']->fail_prefix ) {
-		$GLOBALS['wpdb']->schema[ $GLOBALS['wpdb']->prefix . 'wsg_export_snapshots' ] = true;
+		if ( preg_match( '/CREATE TABLE\s+([A-Za-z0-9_]+)/i', $sql, $matches ) ) {
+			$GLOBALS['wpdb']->schema[ $matches[1] ] = $GLOBALS['wsg_fake_force_myisam'] ? 'MyISAM' : 'InnoDB';
+		}
 	} elseif ( $GLOBALS['wpdb']->fail_ddl || $GLOBALS['wpdb']->prefix === $GLOBALS['wpdb']->fail_prefix ) {
 		$GLOBALS['wpdb']->last_error = 'private database detail';
 	}
@@ -135,6 +139,7 @@ class WsgStorageFakeWpdb {
 	public $sitemeta = 'wp_sitemeta';
 	public $last_error = '';
 	public $schema = array();
+	public $site_state = array();
 	public $rows = array();
 	public $last_args = array();
 	public $ddl_calls = 0;
@@ -156,7 +161,9 @@ class WsgStorageFakeWpdb {
 		$this->dbuser = $dbuser; $this->dbpassword = $dbpassword; $this->dbname = $dbname; $this->dbhost = $dbhost;
 		$this->fake_session_id = ++$GLOBALS['wsg_fake_connection_sequence'];
 		if ( ! isset( $GLOBALS['wsg_fake_schema'] ) ) { $GLOBALS['wsg_fake_schema'] = array(); }
+		if ( ! isset( $GLOBALS['wsg_fake_site_state'] ) ) { $GLOBALS['wsg_fake_site_state'] = array(); }
 		$this->schema =& $GLOBALS['wsg_fake_schema'];
+		$this->site_state =& $GLOBALS['wsg_fake_site_state'];
 		$this->ddl_calls =& $GLOBALS['wsg_fake_ddl_calls'];
 		$this->fail_ddl =& $GLOBALS['wsg_fake_fail_ddl'];
 		$this->fail_prefix =& $GLOBALS['wsg_fake_fail_prefix'];
@@ -184,7 +191,30 @@ class WsgStorageFakeWpdb {
 	public function prepare( $query, ...$args ) { $this->last_args = $args; return $query; }
 	public function get_results( $query, $output = null ) {
 		if ( false !== strpos( $query, 'SHOW COLUMNS' ) ) {
-			if ( empty( $this->schema[ $this->prefix . 'wsg_export_snapshots' ] ) || $this->bad_columns ) { return array(); }
+			preg_match( '/SHOW COLUMNS FROM ([A-Za-z0-9_]+)/', $query, $table_match );
+			$table = $table_match[1] ?? '';
+			if ( empty( $this->schema[ $table ] ) || $this->bad_columns ) { return array(); }
+			if ( $this->prefix . 'wsg_export_admission_state' === $table ) {
+				return array(
+					array( 'Field' => 'state_type', 'Type' => 'varchar(8)', 'Extra' => '', 'Null' => 'NO' ),
+					array( 'Field' => 'owner_type', 'Type' => 'varchar(8)', 'Extra' => '', 'Null' => 'NO' ),
+					array( 'Field' => 'owner_hash', 'Type' => 'binary(32)', 'Extra' => '', 'Null' => 'NO' ),
+					array( 'Field' => 'touched_at', 'Type' => 'bigint(20) unsigned', 'Extra' => '', 'Null' => 'NO' ),
+				);
+			}
+			if ( $this->prefix . 'wsg_export_admission' === $table ) {
+				return array(
+					array( 'Field' => 'reservation_id', 'Type' => 'binary(16)', 'Extra' => '', 'Null' => 'NO' ),
+					array( 'Field' => 'owner_type', 'Type' => 'varchar(8)', 'Extra' => '', 'Null' => 'NO' ),
+					array( 'Field' => 'owner_hash', 'Type' => 'binary(32)', 'Extra' => '', 'Null' => 'NO' ),
+					array( 'Field' => 'state', 'Type' => 'varchar(10)', 'Extra' => '', 'Null' => 'NO' ),
+					array( 'Field' => 'reserved_at', 'Type' => 'bigint(20) unsigned', 'Extra' => '', 'Null' => 'NO' ),
+					array( 'Field' => 'lease_expires_at', 'Type' => 'bigint(20) unsigned', 'Extra' => '', 'Null' => 'NO' ),
+					array( 'Field' => 'request_deadline', 'Type' => 'bigint(20) unsigned', 'Extra' => '', 'Null' => 'NO' ),
+					array( 'Field' => 'finalized_at', 'Type' => 'bigint(20) unsigned', 'Extra' => '', 'Null' => 'YES' ),
+					array( 'Field' => 'snapshot_id', 'Type' => 'bigint(20) unsigned', 'Extra' => '', 'Null' => 'YES' ),
+				);
+			}
 			return array(
 				array( 'Field' => 'snapshot_id', 'Type' => 'bigint(20) unsigned', 'Extra' => 'auto_increment', 'Null' => 'NO' ),
 				array( 'Field' => 'reference_hash', 'Type' => 'binary(32)', 'Extra' => '', 'Null' => 'NO' ),
@@ -199,7 +229,19 @@ class WsgStorageFakeWpdb {
 				array( 'Field' => 'payload_mac', 'Type' => 'binary(32)', 'Extra' => '', 'Null' => 'NO' ),
 			);
 		}
-		if ( false !== strpos( $query, 'SHOW INDEX' ) && ! empty( $this->schema[ $this->prefix . 'wsg_export_snapshots' ] ) ) {
+		if ( false !== strpos( $query, 'SHOW INDEX' ) ) {
+			preg_match( '/SHOW INDEX FROM ([A-Za-z0-9_]+)/', $query, $table_match );
+			$table = $table_match[1] ?? '';
+			if ( empty( $this->schema[ $table ] ) ) { return array(); }
+			if ( $this->prefix . 'wsg_export_admission_state' === $table ) { return array( array( 'Key_name' => 'PRIMARY', 'Seq_in_index' => 1, 'Column_name' => 'state_type', 'Non_unique' => 0 ), array( 'Key_name' => 'PRIMARY', 'Seq_in_index' => 2, 'Column_name' => 'owner_type', 'Non_unique' => 0 ), array( 'Key_name' => 'PRIMARY', 'Seq_in_index' => 3, 'Column_name' => 'owner_hash', 'Non_unique' => 0 ), array( 'Key_name' => 'touched_at', 'Seq_in_index' => 1, 'Column_name' => 'touched_at', 'Non_unique' => 1 ) ); }
+			if ( $this->prefix . 'wsg_export_admission' === $table ) { return array(
+				array( 'Key_name' => 'PRIMARY', 'Seq_in_index' => 1, 'Column_name' => 'reservation_id', 'Non_unique' => 0 ),
+				array( 'Key_name' => 'snapshot_id', 'Seq_in_index' => 1, 'Column_name' => 'snapshot_id', 'Non_unique' => 0 ),
+				array( 'Key_name' => 'owner_state_lease', 'Seq_in_index' => 1, 'Column_name' => 'owner_type', 'Non_unique' => 1 ), array( 'Key_name' => 'owner_state_lease', 'Seq_in_index' => 2, 'Column_name' => 'owner_hash', 'Non_unique' => 1 ), array( 'Key_name' => 'owner_state_lease', 'Seq_in_index' => 3, 'Column_name' => 'state', 'Non_unique' => 1 ), array( 'Key_name' => 'owner_state_lease', 'Seq_in_index' => 4, 'Column_name' => 'lease_expires_at', 'Non_unique' => 1 ),
+				array( 'Key_name' => 'owner_finalized', 'Seq_in_index' => 1, 'Column_name' => 'owner_type', 'Non_unique' => 1 ), array( 'Key_name' => 'owner_finalized', 'Seq_in_index' => 2, 'Column_name' => 'owner_hash', 'Non_unique' => 1 ), array( 'Key_name' => 'owner_finalized', 'Seq_in_index' => 3, 'Column_name' => 'state', 'Non_unique' => 1 ), array( 'Key_name' => 'owner_finalized', 'Seq_in_index' => 4, 'Column_name' => 'finalized_at', 'Non_unique' => 1 ),
+				array( 'Key_name' => 'state_lease', 'Seq_in_index' => 1, 'Column_name' => 'state', 'Non_unique' => 1 ), array( 'Key_name' => 'state_lease', 'Seq_in_index' => 2, 'Column_name' => 'lease_expires_at', 'Non_unique' => 1 ),
+				array( 'Key_name' => 'state_finalized', 'Seq_in_index' => 1, 'Column_name' => 'state', 'Non_unique' => 1 ), array( 'Key_name' => 'state_finalized', 'Seq_in_index' => 2, 'Column_name' => 'finalized_at', 'Non_unique' => 1 ),
+			); }
 			return array(
 				array( 'Key_name' => 'PRIMARY', 'Seq_in_index' => 1, 'Column_name' => 'snapshot_id', 'Non_unique' => 0 ),
 				array( 'Key_name' => 'reference_hash', 'Seq_in_index' => 1, 'Column_name' => 'reference_hash', 'Non_unique' => 0 ),
@@ -226,6 +268,13 @@ class WsgStorageFakeWpdb {
 		return null;
 	}
 	public function get_row( $query, $output = null ) {
+		if ( false !== strpos( $query, 'information_schema.TABLES' ) ) {
+			$table = $this->last_args[0] ?? '';
+			return isset( $this->schema[ $table ] ) ? array( 'ENGINE' => $this->schema[ $table ] ) : null;
+		}
+		if ( false !== strpos( $query, 'owner_hash = %s LIMIT 1' ) && false !== strpos( $query, 'admission_state' ) ) {
+			return ! empty( $this->site_state[ $this->prefix ] ) ? array( 'state_type' => 'site' ) : null;
+		}
 		if ( false !== strpos( $query, 'SELECT meta_id FROM ' . $this->sitemeta ) ) {
 			$GLOBALS['wsg_network_marker_read_count']++;
 			if ( $GLOBALS['wsg_fail_network_marker_read'] || $GLOBALS['wsg_fail_network_marker_read_on'] === $GLOBALS['wsg_network_marker_read_count'] ) {
@@ -268,6 +317,16 @@ class WsgStorageFakeWpdb {
 	}
 	public function query( $query ) {
 		$this->query_count++;
+		if ( false !== strpos( $query, 'INSERT IGNORE INTO ' . $this->prefix . 'wsg_export_admission_state' ) ) {
+			$this->site_state[ $this->prefix ] = true;
+			return 1;
+		}
+		if ( false !== strpos( $query, 'ALTER TABLE ' ) && false !== strpos( $query, ' ENGINE=InnoDB' ) ) {
+			if ( $GLOBALS['wsg_fake_fail_engine_conversion'] ) { $this->last_error = 'private engine conversion failure'; return false; }
+			preg_match( '/ALTER TABLE\s+([A-Za-z0-9_]+)/', $query, $table_match );
+			if ( isset( $table_match[1] ) ) { $this->schema[ $table_match[1] ] = 'InnoDB'; }
+			return 0;
+		}
 		if ( false !== strpos( $query, 'DELETE FROM ' . $this->sitemeta ) ) {
 			if ( $GLOBALS['wsg_fail_network_option_delete'] ) { $this->last_error = 'private database detail'; return false; }
 			$meta_id = (int) ( $this->last_args[0] ?? 0 );
@@ -380,7 +439,7 @@ use WorksheetGenerator\Infrastructure\ExportSnapshotStoreResult;
 $wpdb = $GLOBALS['wpdb'];
 wsg_test_assert( ExportSchema::table_name() === 'wp_wsg_export_snapshots', 'Dynamic active-site table prefix' );
 Activator::activate();
-wsg_test_assert( isset( $wpdb->schema['wp_wsg_export_snapshots'] ) && 1 === (int) get_option( ExportSchema::VERSION_OPTION ), 'Activation installs, verifies, then marks schema version' );
+wsg_test_assert( isset( $wpdb->schema['wp_wsg_export_snapshots'] ) && ExportSchema::VERSION === (int) get_option( ExportSchema::VERSION_OPTION ), 'Activation installs, verifies, then marks schema version' );
 
 $before_ddl = $wpdb->ddl_calls;
 $GLOBALS['wp_version'] = '6.4';
@@ -394,7 +453,7 @@ $wpdb->bad_columns = true;
 wsg_test_assert( ! ExportSchema::install_or_upgrade() && 0 === (int) get_option( ExportSchema::VERSION_OPTION ), 'Verification failure leaves version marker unchanged' );
 $wpdb->bad_columns = false;
 wsg_test_assert( ExportSchema::verify(), 'Fake schema metadata matches required columns and indexes' );
-wsg_test_assert( ExportSchema::install_or_upgrade() && 1 === (int) get_option( ExportSchema::VERSION_OPTION ), 'Retry verifies tenant-prefix schema before marker update' );
+wsg_test_assert( ExportSchema::install_or_upgrade() && ExportSchema::VERSION === (int) get_option( ExportSchema::VERSION_OPTION ), 'Retry verifies tenant-prefix schema before marker update' );
 $wpdb->prefix = 'wp_'; $wpdb->base_prefix = 'wp_'; $wpdb->options = 'wp_options';
 
 $migration_connection = \WorksheetGenerator\Infrastructure\ExportSchemaMigrationConnection::open( $wpdb );
@@ -437,7 +496,7 @@ update_option( ExportSchema::VERSION_OPTION, 0 );
 $GLOBALS['wsg_fake_long_migration'] = true;
 $GLOBALS['wsg_fake_clock'] = 0;
 wsg_test_assert( ExportSchema::install_or_upgrade() && 301 === $GLOBALS['wsg_fake_clock'] && false === $GLOBALS['wsg_fake_nested_lock_result'], 'Simulated migration beyond the former five-minute TTL keeps the first session lock exclusive' );
-wsg_test_assert( $GLOBALS['wpdb'] === $wpdb && 1 === (int) get_option( ExportSchema::VERSION_OPTION ), 'Successful migration restores global wpdb and advances its verified marker' );
+wsg_test_assert( $GLOBALS['wpdb'] === $wpdb && ExportSchema::VERSION === (int) get_option( ExportSchema::VERSION_OPTION ), 'Successful migration restores global wpdb and advances its verified marker' );
 
 update_option( ExportSchema::VERSION_OPTION, 0 );
 $GLOBALS['wsg_fake_fail_ddl'] = true;
@@ -464,7 +523,15 @@ update_option( ExportSchema::VERSION_OPTION, 0 );
 $GLOBALS['wsg_fake_bad_columns'] = true;
 wsg_test_assert( ! ExportSchema::install_or_upgrade() && 0 === (int) get_option( ExportSchema::VERSION_OPTION ), 'Partial DDL with failed verification does not advance the schema marker' );
 $GLOBALS['wsg_fake_bad_columns'] = false;
-wsg_test_assert( ExportSchema::install_or_upgrade() && 1 === (int) get_option( ExportSchema::VERSION_OPTION ), 'Partial DDL can be safely retried through idempotent schema installation' );
+wsg_test_assert( ExportSchema::install_or_upgrade() && ExportSchema::VERSION === (int) get_option( ExportSchema::VERSION_OPTION ), 'Partial DDL can be safely retried through idempotent schema installation' );
+
+update_option( ExportSchema::VERSION_OPTION, 0 );
+$GLOBALS['wsg_fake_force_myisam'] = true;
+$GLOBALS['wsg_fake_fail_engine_conversion'] = true;
+wsg_test_assert( ! ExportSchema::install_or_upgrade() && 0 === (int) get_option( ExportSchema::VERSION_OPTION ), 'Failed explicit non-InnoDB conversion leaves the schema version marker unchanged' );
+$GLOBALS['wsg_fake_force_myisam'] = false;
+$GLOBALS['wsg_fake_fail_engine_conversion'] = false;
+wsg_test_assert( ExportSchema::install_or_upgrade() && ExportSchema::VERSION === (int) get_option( ExportSchema::VERSION_OPTION ) && ExportSchema::engines_are_innodb(), 'Retry converts and verifies every participating table before advancing the marker' );
 
 $controller = new ExportSchemaUpgradeController();
 $controller->register_hooks();
@@ -617,7 +684,7 @@ $GLOBALS['wsg_network_id'] = $partial_network;
 $wpdb->fail_prefix = 'site70202_';
 update_site_option( ExportSchemaUpgradeController::NETWORK_PENDING_OPTION, 1 );
 list( $partial_html, $partial_message ) = wsg_request_network_page( $controller, $partial_network, $partial_sites, 0 );
-wsg_test_assert( str_contains( $partial_html, 'value="70201"' ) && 1 === (int) get_site_option( ExportSchemaUpgradeController::NETWORK_PENDING_OPTION, 0 ) && 1 === (int) ( $GLOBALS['wsg_options']['site70201_:wsg_export_schema_version'] ?? 0 ), 'Failed site preserves pending state and prior site marker' );
+wsg_test_assert( str_contains( $partial_html, 'value="70201"' ) && 1 === (int) get_site_option( ExportSchemaUpgradeController::NETWORK_PENDING_OPTION, 0 ) && ExportSchema::VERSION === (int) ( $GLOBALS['wsg_options']['site70201_:wsg_export_schema_version'] ?? 0 ), 'Failed site preserves pending state and prior site marker' );
 $wpdb->fail_prefix = '';
 wsg_test_assert( 1 === wsg_run_network_upgrade( $controller, $partial_network, $partial_sites, 70201 ) && false === get_site_option( ExportSchemaUpgradeController::NETWORK_PENDING_OPTION, false ), 'Continuation retries failed site and clears pending only after completion' );
 

@@ -8,6 +8,19 @@ namespace {
 }
 
 namespace WorksheetGenerator\Infrastructure {
+	final class ExportSnapshotAdmissionResult {
+		public const RESERVED = 'reserved';
+		public const RELEASED = 'released';
+		public const UNAVAILABLE = 'unavailable';
+		public function __construct( public string $state ) {}
+		public static function state( string $state ): self { return new self( $state ); }
+	}
+
+	final class ExportSnapshotAdmission {
+		public static string $cleanup_state = ExportSnapshotAdmissionResult::RELEASED;
+		public function cleanup_batch( int $now ): ExportSnapshotAdmissionResult { return ExportSnapshotAdmissionResult::state( self::$cleanup_state ); }
+	}
+
 	final class ExportSchema {
 		public static int $install_calls = 0;
 		public static bool $install_result = true;
@@ -32,6 +45,8 @@ namespace {
 	use WorksheetGenerator\Activator;
 	use WorksheetGenerator\Deactivator;
 	use WorksheetGenerator\Infrastructure\ExportCleanup;
+	use WorksheetGenerator\Infrastructure\ExportSnapshotAdmission;
+	use WorksheetGenerator\Infrastructure\ExportSnapshotAdmissionResult;
 	use WorksheetGenerator\Infrastructure\ExportSchema;
 
 	define( 'ABSPATH', __DIR__ . '/' );
@@ -221,6 +236,7 @@ namespace {
 
 	$GLOBALS['wpdb'] = new WsgCleanupFakeWpdb();
 
+	require __DIR__ . '/../includes/Infrastructure/ExportSnapshotLookup.php';
 	require __DIR__ . '/../includes/Infrastructure/ExportSnapshotStoreResult.php';
 	require __DIR__ . '/../includes/Infrastructure/ExportSnapshotRecord.php';
 	require __DIR__ . '/../includes/Infrastructure/ExportSnapshotStore.php';
@@ -270,6 +286,11 @@ namespace {
 	$cleanup->run();
 	wsg_cleanup_assert( 1 === count( $wpdb->rows ) && $wpdb->rows[0]['expires_at'] > gmdate( 'Y-m-d H:i:s', time() ), 'The exact-expiry boundary row is deleted while the live row remains' );
 	wsg_cleanup_assert( false === wp_next_scheduled( ExportCleanup::CONTINUATION_EVENT ), 'A short final batch does not schedule unnecessary continuation' );
+	ExportSnapshotAdmission::$cleanup_state = ExportSnapshotAdmissionResult::RESERVED;
+	$cleanup->run();
+	wsg_cleanup_assert( false !== wp_next_scheduled( ExportCleanup::CONTINUATION_EVENT ), 'A full admission cleanup batch also schedules a bounded continuation' );
+	ExportSnapshotAdmission::$cleanup_state = ExportSnapshotAdmissionResult::RELEASED;
+	wp_clear_scheduled_hook( ExportCleanup::CONTINUATION_EVENT );
 
 	$wpdb->rows = array_fill( 0, ExportCleanup::BATCH_SIZE, array( 'expires_at' => gmdate( 'Y-m-d H:i:s', time() - 5 ) ) );
 	$wpdb->table_exists = false;

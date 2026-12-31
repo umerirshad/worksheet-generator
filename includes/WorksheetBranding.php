@@ -23,7 +23,7 @@ final class WorksheetBranding {
 	 */
 	public static function resolve( string $generator_id ): array {
 		$defaults = array(
-			'text'  => self::label( __( 'Worksheet Studio', 'worksheet-generator' ) ) ?? 'Worksheet Studio',
+			'text'  => self::label( __( 'Chicken Scratch', 'worksheet-generator' ) ) ?? 'Chicken Scratch',
 			'color' => 'default',
 		);
 

@@ -52,12 +52,15 @@ final class ExportCleanup {
 	/** Delete one bounded batch and queue a single continuation after a full batch. */
 	public function run(): void {
 		try {
+			$admission = ( new ExportSnapshotAdmission() )->cleanup_batch( time() );
 			$result = ( new ExportSnapshotStore() )->delete_expired_batch( time(), self::BATCH_SIZE );
 		} catch ( \Throwable $exception ) {
 			return;
 		}
 
-		if ( ExportSnapshotStoreResult::DELETED !== $result->state || self::BATCH_SIZE !== $result->count ) {
+		$snapshots_full = ExportSnapshotStoreResult::DELETED === $result->state && self::BATCH_SIZE === $result->count;
+		$admission_full = ExportSnapshotAdmissionResult::RESERVED === $admission->state;
+		if ( ! $snapshots_full && ! $admission_full ) {
 			return;
 		}
 

@@ -128,7 +128,12 @@ async function testScramble(root, requests, check, tick) {
         check(page.querySelector('small.wsg-paper__page-number').textContent === 'Page ' + (i + 1) + ' of ' + pages.length, 'Page numbering');
     });
     check(document.documentElement.scrollWidth <= innerWidth, 'Generated viewport overflow');
-    check(Array.from(root.querySelectorAll('[data-wsg-action]')).every(b => b === shuffle || b.disabled), 'Download and print disabled');
+    const worksheetPdf = get('[data-wsg-action="worksheet-pdf"]');
+    const answerKeyPdf = get('[data-wsg-action="answer-key-pdf"]');
+    check(get('[data-wsg-action="print"]').disabled && !worksheetPdf.disabled && !answerKeyPdf.disabled &&
+        Array.from(root.querySelectorAll('[data-wsg-action]')).every(b =>
+            b === shuffle || b === worksheetPdf || b === answerKeyPdf || b.disabled),
+        'PDF downloads enable after generation while browser print stays disabled');
     get('[data-wsg-paper]').dataset.wsgPaperSize = 'a4';
     edit('theme_id', 'plain');
     await settled();

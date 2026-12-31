@@ -51,6 +51,7 @@
 .wsg-generator__preview { container: wsg-preview / inline-size; }
 .wsg-generator__preview-top > div { display: flex; flex-wrap: wrap; gap: .5rem; max-width: 100%; }
 .wsg-generator__downloads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; padding: 0 1rem .875rem; }
+.wsg-generator__pdf-help { margin: 0; padding: 0 1rem .75rem; color: #536974; font-size: .75rem; }
 .wsg-generator__preview .wsg-generator__secondary {
 	min-width: 0;
 	max-width: 100%;
@@ -194,6 +195,7 @@
 	.wsg-generator__settings,
 	.wsg-generator__preview-top,
 	.wsg-generator__downloads,
+	.wsg-generator__pdf-help,
 	.wsg-generator__notice,
 	.wsg-generator__preview-bottom { display: none !important; }
 	.wsg-generator,

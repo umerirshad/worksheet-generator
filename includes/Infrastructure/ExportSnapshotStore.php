@@ -7,7 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class ExportSnapshotStore {
+final class ExportSnapshotStore implements ExportSnapshotLookup {
 	public const MAX_DELETE_BATCH = 200;
 
 	/** @return ExportSnapshotStoreResult */

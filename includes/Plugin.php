@@ -31,6 +31,9 @@ final class Plugin {
 	/** @var ShortcodeController */
 	private $shortcode;
 
+	/** @var Application\PdfExportService|null */
+	private $pdf_export_service;
+
 	/** @var Api\ValidationController */
 	private $validation;
 
@@ -52,6 +55,14 @@ final class Plugin {
 		}
 
 		return self::$instance;
+	}
+
+	/** Internal composition-root access for the PDF download controller. */
+	public function pdf_export_service(): Application\PdfExportService {
+		if ( ! $this->pdf_export_service instanceof Application\PdfExportService ) {
+			throw new \RuntimeException( 'PDF export is unavailable.' );
+		}
+		return $this->pdf_export_service;
 	}
 
 	/**
@@ -77,7 +88,14 @@ final class Plugin {
 		$search_capabilities = new Domain\Generator\GeneratorCapabilities( $this->registry->get( 'word-search' ) );
 		$this->registry->bind_module( new Generators\WordSearch\WordSearchGenerator( $search_capabilities ) );
 		$this->registry->register_hooks();
-		$generation = new Api\GenerationController( $normalizer, $this->authorization, $this->registry, new Application\GeneratorExecutionService() );
+		$keys = new Export\KeyDerivation();
+		$generation = new Api\GenerationController(
+			$normalizer,
+			$this->authorization,
+			$this->registry,
+			new Application\GeneratorExecutionService(),
+			new Export\ScrambleGenerationReceipt( $keys )
+		);
 		$generation->register_hooks();
 		$this->assets->register_hooks();
 		$this->shortcode->register_hooks();
@@ -85,6 +103,20 @@ final class Plugin {
 		( new Infrastructure\ExportSchemaUpgradeController() )->register_hooks();
 		( new Infrastructure\ExportCleanup() )->register_hooks();
 		( new Api\OwnerContextController( new Export\KeyDerivation() ) )->register_hooks();
+		$snapshot_service = new Application\ExportSnapshotService( $normalizer, $this->registry, new Application\GeneratorExecutionService(), $keys );
+		( new Api\ExportSnapshotController( $snapshot_service, $this->authorization, $this->registry, $keys ) )->register_hooks();
+		$snapshot_retrieval = new Application\ExportSnapshotRetrievalService(
+			$snapshot_service,
+			new Infrastructure\ExportSnapshotStore(),
+			new Export\SnapshotReference( $keys ),
+			new Export\CurrentOwnerContextResolver( $keys )
+		);
+		$this->pdf_export_service = new Application\PdfExportService(
+			$snapshot_retrieval,
+			new Pdf\PdfRenderer(),
+			new Pdf\PaginationPlanner()
+		);
+		( new Api\PdfDownloadController( $snapshot_retrieval, $this->pdf_export_service, $this->authorization, $keys ) )->register_hooks();
 
 		$this->initialized = true;
 	}

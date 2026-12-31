@@ -13,6 +13,9 @@ final class KeyDerivation {
 		'logged-in-session',
 		'logged-in-owner',
 		'csrf-proof',
+		'scramble-generation-proof',
+		'snapshot-reference',
+		'snapshot-payload-mac',
 	);
 
 	/** Derive a stable, purpose-specific 256-bit key from WordPress auth salts. */

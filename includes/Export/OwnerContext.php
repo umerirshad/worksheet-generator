@@ -70,6 +70,14 @@ final class OwnerContext {
 		return $this->owner_type;
 	}
 
+	/** Rehydrate only the owner identity fields stored by trusted admission infrastructure. */
+	public static function from_digest( string $owner_type, string $owner_hash, int $site_id ): self {
+		if ( ! in_array( $owner_type, array( 'user', 'guest' ), true ) || 32 !== strlen( $owner_hash ) || $site_id < 1 ) {
+			throw new \InvalidArgumentException( 'Invalid owner identity.' );
+		}
+		return new self( $owner_type, $site_id, $owner_hash, null );
+	}
+
 	public function site_id(): int {
 		return $this->site_id;
 	}

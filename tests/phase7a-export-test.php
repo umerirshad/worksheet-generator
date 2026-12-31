@@ -138,12 +138,12 @@ $mutated['generator_config']['diagonals'] = false;
 wsg_export_reject( fn() => new Puzzle( new WorksheetInput( $mutated ), $result ) );
 wsg_check_pdf_names( $puzzle, 'word-search' );
 $default = new Presentation( $puzzle );
-check( 'orbit' === $default->theme_id && 'upper' === $default->case_mode && Paper::LETTER === $default->paper && 'Worksheet Studio' === $default->branding['text'], 'Defaults' );
+check( 'orbit' === $default->theme_id && 'upper' === $default->case_mode && Paper::LETTER === $default->paper && 'Chicken Scratch' === $default->branding['text'], 'Defaults' );
 check( 215.9 === Paper::LETTER->width_mm() && 279.4 === Paper::LETTER->height_mm() && 210.0 === Paper::A4->width_mm() && 297.0 === Paper::A4->height_mm(), 'Portrait dimensions' );
 check( abs( Paper::points( 25.4 ) - 72 ) < 0.0001 && abs( Paper::points( 215.9 ) - 612 ) < 0.0001 && abs( Paper::points( 297 ) - 841.88976 ) < 0.0001, 'PDF units' );
 foreach ( array( 'orbit', 'plain', 'botanical' ) as $theme ) {
 	$wsg_test_branding = static fn() => array( 'text' => str_repeat( 'é', 32 ), 'color' => 'forest' );
-	check( ( new Presentation( $puzzle ) )->branding === array( 'text' => 'Worksheet Studio', 'color' => 'forest' ), 'Unicode brand fallback' );
+	check( ( new Presentation( $puzzle ) )->branding === array( 'text' => 'Chicken Scratch', 'color' => 'forest' ), 'Unicode brand fallback' );
 	$label = str_repeat( 'W', 32 );
 	$wsg_test_branding = static fn() => array( 'text' => $label, 'color' => 'forest' );
 	$title = '  My   title ';

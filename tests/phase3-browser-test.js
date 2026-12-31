@@ -297,7 +297,7 @@ async function testShared(roots, requests, check, tick) {
 async function testBranding(ready, requests, check, send, tick) {
     const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const colors = {short:'rgb(35, 75, 139)', medium:'rgb(37, 37, 37)', maximum:'rgb(18, 99, 83)', unicode:'rgb(84, 100, 109)'};
-    const labels = {short:'Lab', medium:'M'.repeat(20), maximum:'W'.repeat(32), unicode:'Worksheet Studio'};
+    const labels = {short:'Lab', medium:'M'.repeat(20), maximum:'W'.repeat(32), unicode:'Chicken Scratch'};
     const rect = el => el.getBoundingClientRect();
     for (const slug of ['word-search', 'word-scramble']) {
         const search = slug === 'word-search';

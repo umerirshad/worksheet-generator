@@ -8,6 +8,7 @@ use WorksheetGenerator\AuthorizationPolicy;
 use WorksheetGenerator\Domain\Input\WorksheetInput;
 use WorksheetGenerator\Domain\Input\WorksheetInputNormalizer;
 use WorksheetGenerator\Domain\Validation\ValidationError;
+use WorksheetGenerator\Export\ScrambleGenerationReceipt;
 use WorksheetGenerator\GeneratorRegistry;
 use WorksheetGenerator\Generators\WordSearch\PlacementFailure;
 
@@ -20,7 +21,8 @@ final class GenerationController {
 		private WorksheetInputNormalizer $normalizer,
 		private AuthorizationPolicy $policy,
 		private GeneratorRegistry $registry,
-		private GeneratorExecutionService $execution
+		private GeneratorExecutionService $execution,
+		private ?ScrambleGenerationReceipt $scramble_receipts = null
 	) {}
 
 	public function register_hooks() {
@@ -116,7 +118,16 @@ final class GenerationController {
 				$format = _n( 'Worksheet created with %d question.', 'Worksheet created with %d questions.', $count, 'worksheet-generator' );
 			}
 			$public['message'] = sprintf( $format, $count );
-			return new \WP_REST_Response( $public, 200, array( 'Cache-Control' => 'private, no-store' ) );
+			$headers = array( 'Cache-Control' => 'private, no-store' );
+			if ( 'word-scramble' === $data['generator_id'] && $this->scramble_receipts instanceof ScrambleGenerationReceipt &&
+				function_exists( 'get_current_blog_id' ) ) {
+				$headers['X-WSG-Scramble-Receipt'] = $this->scramble_receipts->issue(
+					array_column( $data['entries'], 'token' ),
+					array_column( $public['layout']['rows'], 'scrambled' ),
+					(int) get_current_blog_id()
+				);
+			}
+			return new \WP_REST_Response( $public, 200, $headers );
 		} catch ( PlacementFailure $failure ) {
 			switch ( $failure->getMessage() ) {
 				case PlacementFailure::NO_FIT:

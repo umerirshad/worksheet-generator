@@ -138,9 +138,9 @@ async function testSearch(search, requests, check, tick) {
         const bank = [...search.querySelectorAll('.wsg-paper__bank li')].map(el => el.textContent);
         check(JSON.stringify(bank) === JSON.stringify(result.layout.word_bank), 'Rendered ordered bank');
         check(!get('td[class], td[style], [data-wsg-answer], mark'), 'No answer highlighting');
-        for (const action of ['print','worksheet-pdf','answer-key-pdf']) {
-            check(get('[data-wsg-action="' + action + '"]').disabled, 'Disabled ' + action);
-        }
+        check(get('[data-wsg-action="print"]').disabled, 'Print remains outside the download integration');
+        check(!get('[data-wsg-action="worksheet-pdf"]').disabled &&
+            !get('[data-wsg-action="answer-key-pdf"]').disabled, 'Both PDF actions enable only for a valid worksheet');
     }
     check(fields.title.value === '' && fields.words.value === '', 'Empty initial controls');
     check(!get('[data-wsg-fixture]') && !grid() && !get('[data-wsg-initial]').hidden && !get('[data-wsg-guide]').hidden &&

@@ -105,4 +105,9 @@ final class Puzzle {
 		}
 		return $layout;
 	}
+
+	/** Return only authoritative private answer associations for the canonical snapshot. */
+	public function solutions(): array {
+		return $this->solutions;
+	}
 }
